@@ -1,0 +1,11 @@
+{
+  "region": "us-east-1",
+  "environment": "lab",
+  "name": "demo",
+  "role_name": "infra-cost-budget-ci",
+  "count": 1,
+  "allowed": {
+    "resource_types": ["aws_budgets_budget"],
+    "max_count": 3
+  }
+}

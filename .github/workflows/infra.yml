@@ -1,0 +1,109 @@
+name: Infra
+run-name: ${{ inputs.operation }} ${{ inputs.directory }}/${{ inputs.name }}
+# Operador genérico: infrastructure/<tipo>/ + resource.json. Ver AGENTS.md y COMANDOS.md.
+on:
+  workflow_dispatch:
+    inputs:
+      directory:
+        description: Carpeta del tipo, p. ej. infrastructure/dynamodb
+        type: string
+        required: true
+      name:
+        description: Nombre del despliegue (un estado aislado por nombre)
+        type: string
+        required: true
+      count:
+        description: Cantidad de recursos (solo plan y plan-destroy; opcional, por defecto la de resource.json; 1..max_count). apply y destroy usan la del plan
+        type: string
+        required: false
+      operation:
+        type: choice
+        options: [plan, plan-destroy, apply, destroy, verify]
+        required: true
+      confirmation:
+        description: "APLICAR:<tipo>/<nombre> o DESTRUIR:<tipo>/<nombre> (solo apply y destroy)"
+        type: string
+        required: false
+      plan_run_id:
+        description: ID de la ejecución plan / plan-destroy que se aplica (solo apply y destroy)
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: infra-${{ inputs.directory }}-${{ inputs.name }}
+  cancel-in-progress: false
+jobs:
+  operate:
+    if: github.ref == 'refs/heads/main'
+    environment: infra-lab
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPERATION: ${{ inputs.operation }}
+      DIRECTORY: ${{ inputs.directory }}
+      DEPLOYMENT_NAME: ${{ inputs.name }}
+      PLAN_RUN_ID: ${{ inputs.plan_run_id }}
+      COUNT: ${{ inputs.count }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - name: Validar directorio, nombre y rol de resource.json (sin credenciales)
+        id: target
+        env:
+          LAB_REGION: ${{ vars.LAB_REGION }}
+        run: python3 scripts/infra.py --dir "$DIRECTORY" --name "$DEPLOYMENT_NAME" --operation "$OPERATION" --count "$COUNT" --emit-target
+      - name: Exigir plan_run_id numérico en apply y destroy
+        if: inputs.operation == 'apply' || inputs.operation == 'destroy'
+        run: |
+          [[ "$PLAN_RUN_ID" =~ ^[0-9]+$ ]] || { echo 'plan_run_id debe ser el ID numérico de una ejecución de plan' >&2; exit 1; }
+      - name: Descargar el plan de la ejecución indicada
+        if: inputs.operation == 'apply' || inputs.operation == 'destroy'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: infra-plan
+          path: ${{ runner.temp }}/plan
+          run-id: ${{ inputs.plan_run_id }}
+          github-token: ${{ github.token }}
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ steps.target.outputs.role_name }}
+          role-session-name: infra-${{ github.run_id }}
+          role-skip-session-tagging: true
+          aws-region: ${{ steps.target.outputs.region }}
+          allowed-account-ids: ${{ secrets.AWS_ACCOUNT_ID }}
+          mask-aws-account-id: true
+      - name: Ejecutar la operación
+        shell: bash
+        env:
+          EXPECTED_ACCOUNT: ${{ secrets.AWS_ACCOUNT_ID }}
+          STATE_BUCKET: ${{ vars.STATE_BUCKET }}
+          STATE_REGION: ${{ vars.STATE_REGION }}
+          LAB_REGION: ${{ vars.LAB_REGION }}
+          CONFIRMATION: ${{ inputs.confirmation }}
+          REQUIRE_ROLE: '1'
+        run: |
+          {
+            echo "### Infra manual: $OPERATION · $DIRECTORY · name=$DEPLOYMENT_NAME · count=${COUNT:-(resource.json)}"
+            echo "Commit $GITHUB_SHA · $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          trap 'echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          python3 scripts/infra.py --dir "$DIRECTORY" --name "$DEPLOYMENT_NAME" --operation "$OPERATION" \
+            --count "$COUNT" --confirmation "$CONFIRMATION" --plan-dir "$RUNNER_TEMP/plan" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Subir el plan para apply/destroy
+        if: success() && (inputs.operation == 'plan' || inputs.operation == 'plan-destroy')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: infra-plan
+          path: ${{ runner.temp }}/plan
+          retention-days: 1
+          if-no-files-found: error

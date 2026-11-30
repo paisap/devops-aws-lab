@@ -1,0 +1,67 @@
+name: Terraform validation
+
+on:
+  pull_request:
+    paths-ignore: ['README.md', 'docs/**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'docs/**/*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      directories: ${{ steps.pick.outputs.directories }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: pick
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # PR: solo carpetas cambiadas con Terraform, más infrastructure/dynamodb. Push a main y dispatch: todas.
+          if [[ -n "$BASE_SHA" ]]; then
+            { git diff --name-only "$BASE_SHA"...HEAD | awk -F/ '$1=="infrastructure" && NF>2 {print $1"/"$2}'; echo infrastructure/dynamodb; echo infrastructure/bedrock; echo infrastructure/ec2; echo infrastructure/cost-budget; echo infrastructure/lambda; } \
+              | sort -u | while read -r d; do if [[ -f "$d/main.tf" ]]; then echo "$d"; fi; done > dirs.txt
+          else
+            for d in infrastructure/*/; do if [[ -f "${d}main.tf" ]]; then echo "${d%/}"; fi; done > dirs.txt
+          fi
+          echo "directories=$(jq -Rsc 'split("\n") | map(select(length>0))' dirs.txt)" >> "$GITHUB_OUTPUT"
+  preparar-cuenta:
+    # scripts/preparar-cuenta.sh con aws, gh, terraform y git falsos: sin red ni credenciales.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test_preparar_cuenta.py
+  validate:
+    needs: select
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: ${{ fromJSON(needs.select.outputs.directories) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+      - if: matrix.directory == 'infrastructure/dynamodb'
+        run: python3 ../../scripts/test_infra.py
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform validate -no-color
+      - run: terraform test -no-color

@@ -1,0 +1,10 @@
+{
+  "environment": "lab",
+  "name": "demo",
+  "role_name": "infra-dynamodb-ci",
+  "count": 1,
+  "allowed": {
+    "resource_types": ["aws_dynamodb_table"],
+    "max_count": 3
+  }
+}

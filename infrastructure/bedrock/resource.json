@@ -1,0 +1,10 @@
+{
+  "environment": "lab",
+  "name": "demo",
+  "role_name": "infra-bedrock-ci",
+  "count": 1,
+  "allowed": {
+    "resource_types": ["aws_bedrock_inference_profile"],
+    "max_count": 3
+  }
+}
