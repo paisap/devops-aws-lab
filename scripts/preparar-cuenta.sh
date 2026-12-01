@@ -80,7 +80,8 @@ if gh api "repos/$repo/environments/$env_name" --silent >/dev/null 2>&1; then gh
 declare -A want=([STATE_BUCKET]=$bucket [STATE_REGION]=$state_region [LAB_REGION]=$lab_region)
 set_vars=()
 for k in STATE_BUCKET STATE_REGION LAB_REGION; do
-  cur=$(gh api "repos/$repo/environments/$env_name/variables/$k" --jq .value 2>/dev/null || true)
+  # Si el environment o la variable no existen, gh puede imprimir el cuerpo del error: se trata como vacío.
+  cur=$(gh api "repos/$repo/environments/$env_name/variables/$k" --jq .value 2>/dev/null) || cur=
   if [[ $cur == "${want[$k]}" ]]; then ok "variable $k"
   elif [[ -z $cur ]]; then set_vars+=("$k"); plan "variable $k"
   else set_vars+=("$k"); plan "variable $k (cambia de valor)"; fi
@@ -147,12 +148,22 @@ read -r answer || answer=
 echo '== 8. Aplicar =='
 if (( ! have_bucket )); then
   # Estado local en un directorio temporal; después se migra al propio bucket y no queda nada en disco.
-  d=$tmp/bootstrap; mkdir "$d"; cp "$root"/infrastructure/bootstrap/main.tf "$root"/infrastructure/bootstrap/.terraform.lock.hcl "$d/"
+  # 1) Copia SIN el bloque backend: con backend "s3" declarado, terraform apply exige inicializarlo y el bucket aún no existe.
+  d=$tmp/bootstrap; mkdir "$d"; cp "$root"/infrastructure/bootstrap/.terraform.lock.hcl "$d/"
+  sed '/^  backend "s3" {/,/^  }/d' "$root"/infrastructure/bootstrap/main.tf >"$d/main.tf"
+  ! grep -q 'backend "s3"' "$d/main.tf" || { echo 'No se pudo quitar el bloque backend de la copia de bootstrap.' >&2; exit 1; }
   btf=(terraform "-chdir=$d")
-  "${btf[@]}" init -backend=false -input=false -lockfile=readonly -no-color >/dev/null
-  "${btf[@]}" apply -input=false -auto-approve -no-color -var "state_bucket_name=$bucket" -var "region=$state_region" | grep -E 'Apply complete|Error' || true
+  "${btf[@]}" init -input=false -lockfile=readonly -no-color >/dev/null
+  if ! "${btf[@]}" apply -input=false -auto-approve -no-color -var "state_bucket_name=$bucket" -var "region=$state_region" >"$tmp/bootstrap.txt" 2>&1; then
+    sed -E "s/$account/<CUENTA>/g" "$tmp/bootstrap.txt" | grep -A8 -E 'Error' >&2 || true
+    echo 'Falló la creación del bucket de estado; no se hizo nada más.' >&2; exit 1
+  fi
+  grep -E 'Apply complete' "$tmp/bootstrap.txt"
+  # 2) Se restaura el bloque backend y el estado local se migra al propio bucket.
+  cp "$root"/infrastructure/bootstrap/main.tf "$d/main.tf"
   "${btf[@]}" init -migrate-state -force-copy -input=false -no-color -backend-config="bucket=$bucket" -backend-config="region=$state_region" \
     -backend-config="key=cuentas/$account/bootstrap/terraform.tfstate" >/dev/null
+  aws s3api head-bucket --bucket "$bucket" --expected-bucket-owner "$account" >/dev/null 2>&1 || { echo 'El bucket de estado no aparece tras crearlo.' >&2; exit 1; }
   echo "  bucket $(last4 "$bucket") creado y su estado migrado al propio bucket"
 fi
 if (( ! have_user )); then
