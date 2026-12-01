@@ -1,71 +1,39 @@
-# DevOps AWS Lab
+# Un laboratorio de AWS que puedes hacer tuyo
 
-**Aprende a gestionar infraestructura en AWS con Terraform, GitHub Actions y aprobación humana.**
+Aprende Terraform y GitHub Actions creando recursos en tu propia cuenta, desde la web o con Claude Code. El rastro es visible: **plan en GitHub → tu aprobación → recurso real en tu consola → verificación → plan de retirada → tu aprobación → destrucción**.
 
-Un laboratorio para practicar el ciclo completo de la infraestructura: revisar un plan, crear recursos, comprobar su funcionamiento y retirarlos cuando termina la práctica. Pensado para personas que quieren aprender DevOps, tanto operando manualmente como con ayuda de un agente.
+El mismo [workflow Infra](.github/workflows/infra.yml) sirve para las cinco prácticas. Un test local no demuestra un despliegue real.
 
-> **En preparación.** Este repositorio privado contiene, por ahora, únicamente esta bienvenida. El código y las guías se incorporarán tras revisar la copia del laboratorio original. Todavía no hay workflows ni comandos de despliegue disponibles aquí.
+## Cinco prácticas
 
-## Qué encontrarás
+| Práctica | Qué aprendes | Costo orientativo (USD) |
+|---|---|---|
+| DynamoDB | Una tabla NoSQL bajo demanda | Casi cero vacía; almacenamiento y lecturas/escrituras se cobran por uso. |
+| Bedrock | Un perfil de inferencia de Nova Micro | Crear el perfil: 0. **El verify hace 3 invocaciones reales por perfil**; estimación < 0,00003 por perfil para las llamadas cortas del laboratorio. |
+| EC2 | Ubuntu y acceso por Session Manager, sin SSH | ≈ 0,0165/h por instancia en `us-east-2`, incluyendo IPv4 y disco de 8 GB; destruir al terminar. |
+| Budgets | Un presupuesto mensual de 5 USD | 0 para este presupuesto de seguimiento; **sin alertas ni bloqueo de gasto**. |
+| Lambda | Una Function URL pública «Hola mundo» | Sin cómputo en reposo; solicitudes, ejecución, logs y transferencia pueden generar cargos. |
 
-La organización prevista reúne:
-
-- **Infraestructura como código:** ejemplos de EC2, DynamoDB, Lambda, Bedrock y presupuestos.
-- **Un procedimiento común:** el mismo flujo para operar desde GitHub Actions o con asistencia de un agente.
-- **Pruebas y evidencia:** distinguir lo validado en local de lo comprobado realmente en AWS.
-- **Documentación para empezar desde cero:** configuración propia, preparación de cuenta y prácticas guiadas.
-- **Un panel local:** apoyo visual para explorar el laboratorio, sin publicar información de tu cuenta.
+[Fichas de práctica](docs/missions.md) · [Costos y Free Tier](docs/aws-free-tier.md). Son estimaciones, no garantías de gratuidad; el bucket de estado tiene costo propio.
 
 ## Empieza aquí
 
-1. **Entiende el objetivo:** es un entorno de aprendizaje, no una plataforma lista para producción.
-2. **Espera la guía de preparación:** no reutilices credenciales, buckets ni configuración de otra persona.
-3. **Elige cómo trabajar:** desde la web de GitHub Actions, desde terminal o con un agente bajo supervisión.
-4. **Completa cada práctica:** planificar, aprobar, crear, verificar y retirar; no dejar recursos olvidados.
+1. **Haz tu copia.** Clona tu repositorio, revisa los [requisitos y acceso local](docs/aws-local-access.md) y ejecuta `bash scripts/test-local.sh`.
+2. **Configura tu cuenta.** Ajusta [lab.env](lab.env), inicia tú las sesiones AWS y GitHub y sigue [la preparación](COMANDOS.md#preparar-una-cuenta-nueva): primero plan, después aprobación y `--apply`.
+3. **Elige DynamoDB.** Sigue [la guía de Actions](comandoshuman.md) o [los comandos](COMANDOS.md). El workflow opera desde `main`, que debe contener el código y las guías.
+4. **Completa el ciclo.** Revisa el plan y el costo, aprueba, verifica el recurso en tu consola y autoriza su retirada con otro plan. Continúa con la [cola de misiones](MEJORAS.md).
 
-Estos pasos describen el recorrido previsto. Las instrucciones ejecutables llegarán con el código.
+En Claude Code, desde la raíz del repositorio:
+> Lee CLAUDE.md y guíame en modo GUIADO para preparar mi cuenta y hacer la primera misión pendiente de MEJORAS.md. Explícame el costo y espera mi aprobación antes de aplicar o destruir.
 
-## Cómo se usará
+## Regiones según el código
 
-```mermaid
-flowchart LR
-    U[Persona / agente supervisado] --> G[GitHub Actions]
-    G --> P[Plan Terraform]
-    P --> A[Aprobación humana]
-    A --> C[Crear infraestructura]
-    C --> V[Verificar]
-    V --> D[Plan de retirada]
-    D --> H[Aprobación humana]
-    H --> R[Destruir recursos de la práctica]
-```
+`LAB_REGION` usa `us-east-2` por defecto; una región en `resource.json` tiene prioridad. DynamoDB, EC2 y Lambda usan esa configuración y dependen de la disponibilidad regional; EC2 requiere VPC por defecto. Budgets fija `us-east-1` porque es global.
 
-El código define qué se quiere desplegar; el plan permite revisar los cambios antes de autorizarlos. **Un commit no equivale a un despliegue**, y una prueba local no demuestra que un recurso funcione en AWS.
+Bedrock admite estas regiones de origen en [su módulo](infrastructure/bedrock/main.tf) y [los roles](infrastructure/ci-roles/main.tf): `us-east-1`, `us-east-2`, `us-west-2`, `eu-central-1`, `eu-north-1`, `eu-south-1`, `eu-south-2`, `eu-west-1` y `eu-west-3`. El acceso al modelo y las cuotas dependen de tu cuenta.
 
-## Mapa de documentación previsto
+## Por qué existe
 
-| Archivo | Para qué servirá |
-|---|---|
-| `AGENTS.md` | Reglas permanentes, límites y modos de trabajo de los agentes. |
-| `CLAUDE.md` | Referencia única a `AGENTS.md`. |
-| `COMANDOS.md` | Comandos exactos y preparación de una cuenta nueva. |
-| `comandoshuman.md` | Guía visual para operar desde la web de Actions. |
-| `docs/missions.md` | Prácticas educativas y sus objetivos. |
-| `docs/aws-free-tier.md` | Criterios de costos y límites del nivel gratuito. |
-| `docs/resource-catalog.md` | Evidencia propia de recursos verificados, cuando exista. |
-
-## Seguridad y costos
-
-- Nunca subas credenciales, tokens, estados ni planes Terraform.
-- Utiliza tu propia configuración y permisos limitados.
-- Revisa el costo antes de crear recursos: **Free Tier no significa costo cero**.
-- Un presupuesto avisa del gasto; no garantiza detenerlo.
-- La creación, la exposición pública y la destrucción de recursos requieren aprobación explícita.
-- La infraestructura persistente, como el almacenamiento de estado, necesita una gestión separada de las prácticas.
-
-## Recomendación para tu primera práctica
-
-Empieza con un recurso pequeño, una cantidad mínima y un presupuesto revisado. Aprende también a retirarlo y guarda la evidencia del ciclo antes de pasar al siguiente ejercicio.
-
----
-
-Esta edición se prepara como una copia independiente: sin historial, configuración personal ni cambios en la lógica del laboratorio de origen. Su publicación pública queda pendiente de revisión.
+Para aprender siguiendo el camino del código a un recurso que puedes ver.
+Para practicar decisiones de costo y permisos, además de comandos.
+Para que puedas repetirlo, cambiarlo y hacerlo tuyo.
