@@ -18,7 +18,9 @@ open(e('FAKE_LOG'), 'a').write(tool + ' ' + ' '.join(a) + '\n')
 def rc(flag): sys.exit(0 if e(flag) == '1' else 1)
 if tool == 'aws':
     if a[:2] == ['sts', 'get-caller-identity']: print('123456789012 arn:aws:iam::123456789012:user/admin')
-    elif a[:2] == ['s3api', 'head-bucket']: rc('FAKE_BUCKET')
+    elif a[:2] == ['s3api', 'head-bucket']:
+        # El bucket existe si ya estaba o si el apply de bootstrap terminó bien.
+        sys.exit(0 if e('FAKE_BUCKET') == '1' or os.path.exists(os.path.join(os.path.dirname(e('FAKE_LOG')), 'bucket-creado')) else 1)
     elif a[:2] == ['iam', 'get-user']: rc('FAKE_USER')
     elif a[:2] == ['iam', 'create-access-key']: print(json.dumps({'AccessKey': {'AccessKeyId': 'AKIAEJEMPLO', 'SecretAccessKey': ''' + repr(SECRETO) + r'''}}))
     elif a[:1] == ['bedrock']: print(json.dumps({'authorizationStatus': 'AUTHORIZED', 'regionAvailability': 'AVAILABLE', 'entitlementAvailability': 'AVAILABLE'}))
@@ -36,6 +38,22 @@ elif tool == 'gh':
     elif a[0] == 'api' and 'deployment-branch-policies' in a[1] and '--jq' in a: print('0')
 elif tool == 'terraform':
     cmd = [x for x in a if not x.startswith('-chdir')][0]
+    # Como Terraform real: con un bloque backend declarado, plan/apply exigen un init que lo haya inicializado.
+    d = next((x.split('=', 1)[1] for x in a if x.startswith('-chdir=')), '.')
+    tiene_backend = any('backend "s3"' in open(os.path.join(d, f)).read() for f in os.listdir(d) if f.endswith('.tf'))
+    marca = os.path.join(os.path.dirname(e('FAKE_LOG')), 'init-' + d.replace('/', '_'))
+    hay_bucket = e('FAKE_BUCKET') == '1' or os.path.exists(os.path.join(os.path.dirname(e('FAKE_LOG')), 'bucket-creado'))
+    if cmd == 'init' and '-migrate-state' in a and not hay_bucket:
+        print('Error: NoSuchBucket'); sys.exit(1)
+    if cmd == 'init':
+        open(marca, 'w').write('1' if tiene_backend and '-backend=false' not in a else '0')
+    if cmd in ('plan', 'apply') and tiene_backend and (not os.path.exists(marca) or open(marca).read() != '1'):
+        print('Error: Backend initialization required'); sys.exit(1)
+    es_bootstrap = d.endswith('/bootstrap')
+    if cmd == 'apply' and es_bootstrap:
+        if e('FAKE_BOOT_FAIL') == '1':
+            print('Error: creating S3 Bucket: AccessDenied'); sys.exit(1)
+        open(os.path.join(os.path.dirname(e('FAKE_LOG')), 'bucket-creado'), 'w').write('1')
     if cmd == 'plan':
         out = next(x for x in a if x.startswith('-out=')).split('=', 1)[1]
         open(out, 'w').write('plan'); print('Plan: 1 to add, 0 to change, ' + e('FAKE_DESTROYS') + ' to destroy.'); sys.exit(int(e('FAKE_PLAN_RC')))
@@ -104,6 +122,13 @@ class Preparar(unittest.TestCase):
         for k in ('STATE_BUCKET', 'STATE_REGION', 'LAB_REGION'):
             self.assertIn(f'variables/{k}', calls)
         self.assertEqual(calls.count('put-user-policy'), 3)
+
+    def test_si_falla_el_bucket_se_detiene_antes_de_crear_identidad(self):
+        p, calls = self.run_script('APLICAR\n', plan_rc=2, cuenta=VACIA, FAKE_BOOT_FAIL='1')
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn('Falló la creación del bucket', p.stderr)
+        self.assertNotIn('init -migrate-state', calls)
+        self.assertNotIn('iam create-user', calls)
 
     def test_la_llave_nunca_se_imprime_ni_se_registra(self):
         p, calls = self.run_script('APLICAR\n', plan_rc=2, cuenta=VACIA)

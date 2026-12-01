@@ -33,7 +33,15 @@ AWS_PROFILE=mi-lab bash scripts/preparar-cuenta.sh
 
 La preparación crea lo que falta: bucket de estado cifrado, versionado y privado; identidad CI `devops-lab-operator`; roles por tipo; environment `infra-lab` restringido a `main`; variables de environment `STATE_BUCKET`, `STATE_REGION`, `LAB_REGION`; secretos de repositorio `AWS_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`.
 
-Una clave nueva pasa directamente a GitHub Secrets, sin mostrarse ni guardarse en disco. Si la identidad CI ya existe, no crea ni rota sus claves: resuelve los secretos faltantes en privado. Comprueba también la disponibilidad de Bedrock. `--apply` se niega si la copia está detrás de `origin/main` o el plan IAM destruye/reemplaza recursos; no eludas ese control sin revisar la causa.
+Una clave nueva pasa directamente a GitHub Secrets, sin mostrarse ni guardarse en disco. Si la identidad CI ya existe, no crea ni rota sus claves: resuelve los secretos faltantes en privado. Por ejemplo, con una clave nueva que va de AWS a GitHub sin mostrarse (IAM admite dos claves por usuario):
+
+```bash
+AWS_PROFILE=mi-lab aws iam create-access-key --user-name devops-lab-operator --output json |
+  python3 -c 'import json,sys,subprocess; k=json.load(sys.stdin)["AccessKey"]
+for n,f in (("AWS_ACCESS_KEY_ID","AccessKeyId"),("AWS_SECRET_ACCESS_KEY","SecretAccessKey")): subprocess.run(["gh","secret","set",n],input=k[f],text=True,check=True)'
+```
+
+Si la cuenta conserva roles `infra-*-ci` de una instalación anterior con otro bucket, el plan de roles intentará crearlos de nuevo y fallará: retíralos o reutiliza ese bucket en `STATE_BUCKET`. Comprueba también la disponibilidad de Bedrock. `--apply` se niega si la copia está detrás de `origin/main` o el plan IAM destruye/reemplaza recursos; no eludas ese control sin revisar la causa.
 
 Las variables de entorno prevalecen sobre `lab.env`. Sin `STATE_BUCKET` se deriva el nombre por cuenta y región; sin `STATE_REGION` se usa `LAB_REGION`. No publiques valores propios. Más detalles de autenticación en [acceso local](docs/aws-local-access.md).
 
