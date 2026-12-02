@@ -35,7 +35,7 @@ variable "state_bucket" {
 }
 
 variable "source_principal_arn" {
-  description = "Principal AWS explícito de la identidad CI existente (la misma confianza que rds-lab-ci); no usar * ni sesiones STS."
+  description = "Principal AWS explícito de la identidad CI existente; no usar * ni sesiones STS."
   type        = string
   validation {
     condition     = can(regex("^arn:aws:iam::[0-9]{12}:(user|role)/", var.source_principal_arn))
@@ -56,7 +56,7 @@ variable "iam_prefix" {
 }
 
 variable "function_prefix" {
-  description = "Prefijo de las funciones Lambda del laboratorio (coincide con infrastructure/lambda; no alcanza explore-aws-progress)."
+  description = "Prefijo de las funciones Lambda del laboratorio (coincide con infrastructure/lambda; el resto de funciones queda fuera)."
   type        = string
   default     = "lab-"
 }
@@ -248,7 +248,7 @@ locals {
         },
         {
           # AWS publica las AMI de Canonical con el alias de propietario «amazon» (describe-images: ImageOwnerAlias), y la
-          # condición ec2:Owner evalúa ese alias, no el ID de cuenta (apply 46195174740, RunInstances sobre image/*).
+          # condición ec2:Owner evalúa ese alias, no el ID de cuenta (afecta a RunInstances sobre image/*).
           Sid       = "RunInstancesCanonicalImage"
           Effect    = "Allow"
           Action    = "ec2:RunInstances"
@@ -406,7 +406,7 @@ locals {
           Condition = { StringEquals = { "aws:RequestedRegion" = var.region, "aws:RequestTag/Lab" = "devops-multicloud-lab" } }
         },
         {
-          # Gestionar y leer funciones lab-* (el resto de funciones, p. ej. explore-aws-progress, queda fuera por nombre).
+          # Gestionar y leer funciones lab-* (el resto de funciones queda fuera por nombre).
           Sid    = "ManageLabFunctions"
           Effect = "Allow"
           Action = [

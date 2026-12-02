@@ -148,7 +148,9 @@ def drift(changes):
 
 def verify(directory, cfg, name, state, tmp):
     """Verify general: plan sin cambios (deriva) con el instance_count desplegado y, después, el hook opcional del tipo."""
-    resources = state.get('values', {}).get('root_module', {}).get('resources', [])
+    # Solo recursos gestionados: los data sources (mode "data") no se crean ni se destruyen.
+    resources = [r for r in state.get('values', {}).get('root_module', {}).get('resources', [])
+                 if r.get('mode') == 'managed']
     if not resources:
         raise ValueError('El estado no contiene recursos')
     deployed = run('terraform', 'output', '-raw', 'instance_count', cwd=directory).decode().strip()
@@ -166,10 +168,21 @@ def verify(directory, cfg, name, state, tmp):
         statefile = Path(tmp) / 'state.json'
         statefile.write_text(json.dumps(state))
         env = {**os.environ, 'AWS_DEFAULT_REGION': cfg['region'], 'DEPLOYMENT_NAME': name, 'STATE_JSON': str(statefile)}
-        # La salida del hook se descarta: puede contener datos del recurso.
-        if subprocess.run(['bash', str(hook)], cwd=directory, env=env, capture_output=True, timeout=600).returncode:
+        # Del hook solo se imprimen las líneas «RESULTADO:» (el resto puede contener datos del recurso).
+        done = subprocess.run(['bash', str(hook)], cwd=directory, env=env, capture_output=True, timeout=600)
+        if done.returncode:
             raise RuntimeError('El verify propio del tipo falló')
+        show_results(done.stdout)
     return len(resources)
+
+
+def show_results(stdout):
+    """Contrato genérico: se imprimen las líneas de los hooks que empiezan por «RESULTADO:», acotadas y sin ARNs ni cuentas."""
+    for line in (stdout or b'').decode(errors='replace').splitlines():
+        if not line.startswith('RESULTADO:'):
+            continue
+        line = re.sub(r'arn:aws[a-z-]*:\S*', 'arn:…', line.strip()[:200])
+        print(re.sub(r'(?<![0-9])[0-9]{12}(?![0-9])', '************', line), flush=True)
 
 
 def show_public_urls(directory):
@@ -246,7 +259,7 @@ def operate(args):
                 show_public_urls(directory)
         else:
             state = json.loads(run('terraform', 'show', '-json', cwd=directory))
-            print(f'Verificados sin deriva: {verify(directory, cfg, args.name, state, tmp)} recursos del estado', flush=True)
+            print(f'Verificados sin deriva: {verify(directory, cfg, args.name, state, tmp)} recursos gestionados del estado', flush=True)
             show_public_urls(directory)
         digest = hashlib.sha256((directory / 'resource.json').read_bytes()).hexdigest()
         print(f'resource.json SHA256: {digest}\nOperación {op} completada; registrar ID/URL de Actions.', flush=True)

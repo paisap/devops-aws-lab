@@ -215,7 +215,9 @@ class Errores(unittest.TestCase):
 
 
 class VerifyGeneral(unittest.TestCase):
-    STATE = {'values': {'root_module': {'resources': [{'type': 'aws_dynamodb_table', 'values': {'name': 'lab-demo-1'}}]}}}
+    STATE = {'values': {'root_module': {'resources': [
+        {'mode': 'managed', 'type': 'aws_dynamodb_table', 'values': {'name': 'lab-demo-1'}},
+        {'mode': 'data', 'type': 'aws_caller_identity', 'values': {}}]}}}
 
     def run_verify(self, changes):
         def fake_run(*cmd, cwd=im.REPO):
@@ -226,7 +228,7 @@ class VerifyGeneral(unittest.TestCase):
         calls = self.calls = []
         directory = im.resolve_dir('infrastructure/dynamodb')
         with tempfile.TemporaryDirectory() as t, mock.patch.object(im, 'run', fake_run), \
-                mock.patch('subprocess.run', return_value=mock.Mock(returncode=0)) as hook:
+                mock.patch('subprocess.run', return_value=mock.Mock(returncode=0, stdout=b'')) as hook:
             result = im.verify(directory, CFG, 'demo', self.STATE, t)
             self.vars = json.loads((Path(t) / 'verify-variables.json').read_text())
             return result, hook
@@ -237,6 +239,27 @@ class VerifyGeneral(unittest.TestCase):
         self.assertEqual(self.calls, [('terraform', 'output'), ('terraform', 'plan'), ('terraform', 'show')])  # sin public_urls: no se imprime nada
         self.assertEqual(self.vars['instance_count'], 2)
         self.assertTrue(hook.call_args[0][0][1].endswith('infrastructure/dynamodb/hooks/verify.sh'))
+
+    def test_cuenta_solo_recursos_gestionados(self):
+        found, _ = self.run_verify([{'address': 'aws_dynamodb_table.lab[0]', 'change': {'actions': ['no-op']}}])
+        self.assertEqual(found, 1, 'el data source del estado no cuenta')
+
+    def test_imprime_solo_lineas_resultado_sin_arn_ni_cuenta(self):
+        salida = (b'ruido con SECRETO\nRESULTADO: dynamodb tabla lab-demo-1 ACTIVE\n  RESULTADO: con sangria\n'
+                  b'RESULTADO: perfil arn:aws:bedrock:us-east-2:123456789012:application-inference-profile/x cuenta 123456789012\n')
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            im.show_results(salida)
+        self.assertEqual(out.getvalue().splitlines(), ['RESULTADO: dynamodb tabla lab-demo-1 ACTIVE',
+                                                      'RESULTADO: perfil arn:… cuenta ************'])
+
+    def test_verify_imprime_resultado_del_hook(self):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(im, 'run', return_value=b'1'), \
+                mock.patch.object(im, 'drift', return_value=[]), contextlib.redirect_stdout(out), \
+                mock.patch('subprocess.run', return_value=mock.Mock(returncode=0, stdout=b'x\nRESULTADO: ok\n')):
+            im.verify(im.resolve_dir('infrastructure/dynamodb'), CFG, 'demo', self.STATE, t)
+        self.assertEqual(out.getvalue(), 'RESULTADO: ok\n')
 
     def test_plan_con_cambios_falla_sin_valores(self):
         with self.assertRaisesRegex(ValueError, r'Deriva.*aws_dynamodb_table\.lab\[0\]: create'):
