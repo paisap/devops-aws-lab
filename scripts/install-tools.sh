@@ -18,25 +18,30 @@ fi
 if command -v aws >/dev/null 2>&1; then
     if ! aws_ok aws; then
         echo 'AWS CLI existente no es 2.x >= 2.32; no se modificará.' >&2
+        echo 'Actualízala tú (https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html, "Update") o desinstala la anterior, y vuelve a ejecutar este script.' >&2
         exit 1
     fi
 fi
 
-# Exigir una versión exacta de paquete disponible en el repositorio de Ubuntu.
-if ! command -v aws >/dev/null 2>&1 && [[ -z "${AWSCLI_APT_VERSION:-}" ]]; then
-    echo 'Defina AWSCLI_APT_VERSION con la versión exacta del paquete awscli (AWS CLI >= 2.32).' >&2
-    exit 1
-fi
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
 
 if ! command -v terraform >/dev/null 2>&1 || ! command -v aws >/dev/null 2>&1; then
     sudo apt-get update
-    sudo apt-get install -y curl gnupg ca-certificates
+    sudo apt-get install -y curl gnupg ca-certificates unzip
 fi
 
 if ! command -v aws >/dev/null 2>&1; then
-    sudo apt-get install -y "awscli=${AWSCLI_APT_VERSION}"
+    # Instalador oficial de AWS CLI v2 (zip de awscli.amazonaws.com según la arquitectura).
+    case "$(uname -m)" in
+        x86_64|aarch64) ;;
+        *) echo "Arquitectura no soportada para AWS CLI v2: $(uname -m)" >&2; exit 1 ;;
+    esac
+    curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$TMP/awscliv2.zip"
+    unzip -q "$TMP/awscliv2.zip" -d "$TMP"
+    sudo "$TMP/aws/install"
     if ! aws_ok aws; then
-        echo 'El paquete instalado no contiene AWS CLI >= 2.32.' >&2
+        echo 'El instalador oficial no dejó AWS CLI >= 2.32.' >&2
         exit 1
     fi
 fi
@@ -47,21 +52,8 @@ if ! command -v python3 >/dev/null 2>&1; then
     sudo apt-get install -y python3
 fi
 
-# Node.js: lo exigen la prueba de la plantilla de Lambda (`node --test`, scripts/test-local.sh y CI).
-if ! command -v node >/dev/null 2>&1; then
-    sudo apt-get update
-    sudo apt-get install -y nodejs
-fi
-if [[ ! $(node --version) =~ ^v([0-9]+)\. ]] || (( 10#${BASH_REMATCH[1]} < 18 )); then
-    echo 'Node.js debe ser >= 18 (node --test).' >&2
-    exit 1
-fi
-
 # Terraform desde el repositorio oficial de HashiCorp
 if ! command -v terraform >/dev/null 2>&1; then
-    TMP=$(mktemp -d)
-    trap 'rm -rf "$TMP"' EXIT
-
     curl -fsSL https://apt.releases.hashicorp.com/gpg \
       | gpg --dearmor > "$TMP/hashicorp.gpg"
 
@@ -84,5 +76,4 @@ if [[ "$(terraform version | head -n 1)" != "Terraform v1.17.2" ]]; then
 fi
 terraform version
 aws --version
-node --version
 python3 --version
