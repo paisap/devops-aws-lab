@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ciclo de un tipo del patrón genérico desde la terminal: dispara infra.yml con gh, identifica SU run
-# (run-name + hora de disparo, nunca «el último»), lo espera e imprime ID y resultado.
+# (run-name + ID mayor que el último run previo al disparo, nunca «el último»), lo espera e imprime ID y resultado.
 # Solo necesita gh autenticado; sin credenciales AWS locales. Uso: scripts/ciclo.sh ayuda
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,28 +24,21 @@ check_tipo() { [[ ${1:-} =~ ^[a-z][a-z0-9-]{0,39}$ ]] || die "tipo inválido: ${
 check_name() { [[ ${1:-} =~ ^[a-z][a-z0-9]{1,19}$ ]] || die "name inválido: ${1:-}"; }
 check_id()   { [[ ${1:-} =~ ^[0-9]+$ ]] || die "plan_run_id debe ser numérico"; }
 check_count() { [[ -z ${1:-} || $1 =~ ^[1-9][0-9]*$ ]] || die "count inválido: $1"; }
-# IDs de runs con ese título (estado previo al disparo)
-ids_titulo() {
-  gh run list --workflow "$WORKFLOW" --limit 50 --json databaseId,displayTitle |
-    python3 -c "import json,sys;t=sys.argv[1];print(' '.join(str(r['databaseId']) for r in json.load(sys.stdin) if r['displayTitle']==t))" "$1"
-}
-
-# dispara y devuelve el ID del run propio: título exacto, no existente antes del disparo y creado desde la hora de disparo
+# Dispara y devuelve el ID del run propio: título exacto e ID mayor que el último run del workflow antes del disparo.
+# Los IDs de GitHub crecen con el tiempo, así que no depende del reloj local (en WSL puede ir adelantado).
 disparar() {
   local op=$1 tipo=$2 name=$3; shift 3
-  local title="$op infrastructure/$tipo/$name" before started
-  before=$(ids_titulo "$title")
-  started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  local title="$op infrastructure/$tipo/$name" last
+  last=$(gh run list --workflow "$WORKFLOW" --limit 1 --json databaseId --jq '.[0].databaseId // 0')
   gh workflow run "$WORKFLOW" --ref main -f "directory=infrastructure/$tipo" -f "name=$name" -f "operation=$op" "$@" >&2
   local i id
   for ((i = 0; i < FIND_TRIES; i++)); do
-    id=$(gh run list --workflow "$WORKFLOW" --event workflow_dispatch --limit 30 --json databaseId,displayTitle,createdAt |
+    id=$(gh run list --workflow "$WORKFLOW" --event workflow_dispatch --limit 30 --json databaseId,displayTitle |
       python3 -c "
 import json,sys
-title,before,started=sys.argv[1:4]
-seen=set(before.split())
-rows=[r for r in json.load(sys.stdin) if r['displayTitle']==title and str(r['databaseId']) not in seen and r['createdAt']>=started]
-print(min(r['databaseId'] for r in rows) if rows else '')" "$title" "$before" "$started")
+title,last=sys.argv[1],int(sys.argv[2])
+ids=[r['databaseId'] for r in json.load(sys.stdin) if r['displayTitle']==title and r['databaseId']>last]
+print(min(ids) if ids else '')" "$title" "$last")
     [[ -n $id ]] && { echo "$id"; return; }
     sleep "$POLL"
   done
