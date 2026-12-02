@@ -29,6 +29,11 @@ Sin configuración válida, sesión o herramientas, indicar qué falta; no impro
 - **CONTROLADO**: las mismas aprobaciones, con explicaciones breves.
 - **LIBRE**, solo si el propietario lo activa expresamente para una misión: permite el ciclo completo con tipos ya en `main`, nombres `lab-*`, `count` ≤ 2 y costo total estimado ≤ 0,10 USD/h. Retirar lo creado al terminar salvo indicación contraria. No incluye preparación IAM, recursos permanentes, operaciones en la consola ni merge. Detenerse ante dos fallos seguidos o al superar el límite.
 
+Dos atajos del modo LIBRE, válidos solo si el propietario los pide con esas palabras; activarlos cuenta como la autorización específica de Lambda (URL pública) y del `verify` de Bedrock, y no hace falta pedir excepciones a mano:
+- **«despliega todo»**: los 5 tipos de [índice](#índice-de-tipos) con `name` `demo` y `count` 1, cada uno por `plan` → `apply` → `verify` con [ciclo.sh](scripts/ciclo.sh), sin destruir. Si un tipo ya está desplegado (`plan` con 0 cambios) pasar directo a `verify`. Al terminar, informar costo por hora y cómo retirarlo.
+- **«destruye todo»**: orden inverso (Lambda, Budgets, EC2, Bedrock, DynamoDB), solo recursos `lab-<name>-*` del `name` indicado, cada uno por `plan-destroy` → `destroy`. Al final, una comprobación de solo lectura (`aws` cli con la sesión del propietario, o los runs de `ciclo.sh evidencia`) de que no queda nada de `lab-<name>-*`; el bucket de estado y los roles CI no se tocan.
+Se aplican los mismos límites que al modo LIBRE (`count` ≤ 2, ≤ 0,10 USD/h, dos fallos seguidos o límite superado → detenerse) y el resto de reglas duras.
+
 ## Atender «crea/destruye un recurso»
 
 1. Buscar el tipo en el índice. `name` y `count` son inputs, no cambios de código. El máximo actual es 3 por despliegue.

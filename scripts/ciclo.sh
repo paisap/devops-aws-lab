@@ -49,8 +49,15 @@ esperar() {
   local id=$1 title=$2 conclusion
   echo "Run $id ($title)" >&2
   gh run watch "$id" --exit-status >&2 || true
-  conclusion=$(gh run view "$id" --json conclusion |
-    python3 -c "import json,sys;print(json.load(sys.stdin)['conclusion'] or 'sin-conclusion')")
+  # Justo tras `gh run watch` la conclusión a veces llega vacía: se reintenta la lectura antes de darla por perdida.
+  local i
+  for ((i = 0; i < ${CICLO_CONCLUSION_TRIES:-6}; i++)); do
+    conclusion=$(gh run view "$id" --json conclusion |
+      python3 -c "import json,sys;print(json.load(sys.stdin)['conclusion'] or '')")
+    [[ -n $conclusion ]] && break
+    sleep "$POLL"
+  done
+  conclusion=${conclusion:-sin-conclusion}
   echo "run_id=$id resultado=$conclusion"
   [[ $conclusion == success ]] || die "el run $id terminó con «$conclusion»"
 }
@@ -77,7 +84,10 @@ case $cmd in
     args=(); [[ -n $count ]] && args=(-f "count=$count")
     id=$(disparar "$cmd" "$tipo" "$name" ${args[@]+"${args[@]}"})
     esperar "$id" "$cmd $tipo/$name"
-    gh run view "$id" --log 2>/dev/null | grep -Eq '(^|[^0-9])0 cambios' && echo '0 cambios'
+    if gh run view "$id" --log 2>/dev/null | grep -Eq '(^|[^0-9])0 cambios'; then
+      echo '0 cambios'
+      [[ $cmd == plan ]] && echo 'no hace falta apply; sigue con verify'
+    fi
     echo "Siguiente: revisar el resumen del run y pedir el «sí» del propietario para plan_run_id=$id" ;;
   verify)
     tipo=${1:-}; name=${2:-}; check_tipo "$tipo"; check_name "$name"

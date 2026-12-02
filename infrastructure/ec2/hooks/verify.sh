@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Verify propio de EC2: cada instancia del estado está running y SSM la ve Online (PingStatus).
 # El registro en SSM tarda unos minutos tras el arranque: se reintenta hasta ~7 minutos por instancia.
+# Emite «RESULTADO: …» por instancia (el motor imprime esas líneas).
 # Entorno: AWS_DEFAULT_REGION, DEPLOYMENT_NAME y STATE_JSON (estado de Terraform en JSON).
 set -euo pipefail
 python3 - "$STATE_JSON" <<'PY' | while IFS= read -r id; do
@@ -18,4 +19,5 @@ PY
     sleep 15
   done
   [[ $online == 1 ]]
+  echo "RESULTADO: ec2 $id running, SSM Online"
 done

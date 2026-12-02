@@ -16,6 +16,26 @@ El mismo [workflow Infra](.github/workflows/infra.yml) sirve para las cinco prá
 
 [Fichas de práctica](docs/missions.md) · [Costos y Free Tier](docs/aws-free-tier.md). Son estimaciones, no garantías de gratuidad; el bucket de estado tiene costo propio.
 
+## Qué vas a ver en tu consola
+
+Todo lo que crea el laboratorio se llama `lab-<name>-1` (`-2`, `-3` si pides más de uno); `<name>` es el nombre que eliges al lanzar (por ejemplo `demo`). **Budgets es global** (se ve en la consola sin importar la región); **todo lo demás está en la región de `LAB_REGION`** (por defecto `us-east-2`): elige esa región arriba a la derecha de la consola o no verás nada.
+
+| Práctica | Qué es, en simple | Dónde lo encuentras | Qué más crea | Cómo sabes que funciona | Costo y cómo borrarlo |
+|---|---|---|---|---|---|
+| DynamoDB | Una tabla de base de datos que no necesita servidor. | DynamoDB → Tablas → región de `LAB_REGION` → `lab-<name>-1`. | Nada más. | El estado de la tabla es **Activa**; `verify` imprime `RESULTADO: dynamodb tabla … ACTIVE`. | Casi cero vacía. Plan de retirada → aprobar → `destroy`. |
+| Bedrock | Un acceso con nombre propio a un modelo de IA (Nova Micro) para poder medir su uso. | Amazon Bedrock → Inference profiles (perfiles de inferencia) → Application → región de `LAB_REGION` → `lab-<name>-1`. | Nada más (el permiso de invocación está en los roles de preparación). | Estado **Active**; `verify` invoca el modelo y imprime `RESULTADO: bedrock perfil … 3/3 invocaciones OK`. | Crearlo no cuesta; cada `verify` hace 3 invocaciones por perfil (centésimas de centavo). `destroy` lo borra. |
+| EC2 | Un servidor Ubuntu pequeño al que entras sin SSH, por Session Manager. | EC2 → Instancias → región de `LAB_REGION` → `lab-<name>-1`. | Un rol y un perfil de instancia para SSM (`lab-<name>-1-ssm`) y un grupo de seguridad `lab-<name>-1` sin puertos de entrada. | Estado **En ejecución** y en Systems Manager → Fleet Manager aparece **Online**; `verify` imprime `RESULTADO: ec2 … running, SSM Online`. | ≈ 0,0165 USD/h por instancia: **destrúyela al terminar**. `destroy` borra instancia, rol, perfil y grupo. |
+| Budgets | Un aviso de seguimiento de gasto mensual (5 USD), sin alertas ni bloqueo. | Billing and Cost Management → Budgets (global, no depende de la región) → `lab-<name>-1`. | Nada más. | El presupuesto aparece como mensual de costo; `verify` imprime `RESULTADO: cost-budget …`. | Sin cargo. `destroy` lo borra. |
+| Lambda | Una función pequeña con una dirección web pública que responde «Hola mundo». | Lambda → Funciones → región de `LAB_REGION` → `lab-<name>-1`. | Un rol de ejecución (`lab-fn-<name>-1`) y un grupo de logs `/aws/lambda/lab-<name>-1` (7 días) en CloudWatch → Grupos de registros. | Abre la URL que imprime `apply`/`verify` y ves «Hola mundo»; `verify` imprime `RESULTADO: lambda URL pública HTTP 200`. | Sin cómputo en reposo; solicitudes, logs y transferencia pueden cobrar. `destroy` borra función, URL, rol y logs. |
+
+Si la consola no muestra nada, revisa primero la región. Los nombres exactos salen en los runs de Actions.
+
+## Qué se cierra al destruir y qué no
+
+- La URL pública de Lambda deja de existir con su `destroy`.
+- Destruir una práctica **no** borra la preparación: el bucket de estado y los roles CI siguen ahí y se gestionan aparte.
+- `scripts/ciclo.sh` solo necesita `gh` autenticado, no una sesión AWS local; las comprobaciones con `aws` cli (por ejemplo la revisión final en tu consola o `aws ssm start-session`) sí la necesitan.
+
 ## Antes de empezar
 
 - Ubuntu o Windows con WSL.
