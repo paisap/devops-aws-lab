@@ -171,6 +171,7 @@ def verify(directory, cfg, name, state, tmp):
         # Del hook solo se imprimen las líneas «RESULTADO:» (el resto puede contener datos del recurso).
         done = subprocess.run(['bash', str(hook)], cwd=directory, env=env, capture_output=True, timeout=600)
         if done.returncode:
+            show_aws_errors(done.stdout, done.stderr)
             raise RuntimeError('El verify propio del tipo falló')
         show_results(done.stdout)
     return len(resources)
@@ -181,8 +182,28 @@ def show_results(stdout):
     for line in (stdout or b'').decode(errors='replace').splitlines():
         if not line.startswith('RESULTADO:'):
             continue
-        line = re.sub(r'arn:aws[a-z-]*:\S*', 'arn:…', line.strip()[:200])
-        print(re.sub(r'(?<![0-9])[0-9]{12}(?![0-9])', '************', line), flush=True)
+        print(mask(line), flush=True)
+
+
+AWS_ERROR = re.compile(r'\b[A-Z][A-Za-z]*(?:Exception|Error)\b')
+
+
+def mask(line):
+    line = re.sub(r'arn:aws[a-z-]*:\S*', 'arn:…', line.strip()[:200])
+    return re.sub(r'(?<![0-9])[0-9]{12}(?![0-9])', '************', line)
+
+
+def show_aws_errors(stdout, stderr, limit=3):
+    """Si el hook falla, imprime como mucho `limit` líneas con un código de error de AWS (p. ej. ThrottlingException), enmascaradas.
+    Del resto de la salida del hook no se imprime nada."""
+    shown = []
+    for line in ((stdout or b'') + b'\n' + (stderr or b'')).decode(errors='replace').splitlines():
+        if AWS_ERROR.search(line) and not line.startswith('RESULTADO:') and mask(line) not in shown:
+            shown.append(mask(line))
+        if len(shown) == limit:
+            break
+    for line in shown:
+        print(f'Error de AWS en el verify: {line}', flush=True)
 
 
 def show_public_urls(directory):

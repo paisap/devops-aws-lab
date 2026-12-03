@@ -6,7 +6,7 @@ Usa una identidad **no root**. El usuario inicia sesión personalmente, con MFA 
 
 Para preparar la cuenta necesitas Git, GitHub CLI (`gh`), Python 3, Terraform 1.17.2 y AWS CLI v2. `aws login` requiere CLI ≥ 2.32 y permisos de inicio de sesión, como `SignInLocalDevelopmentAccess` según la guía oficial. Los permisos para recursos son adicionales.
 
-`scripts/ciclo.sh` usa `gh run list --event`; algunas versiones antiguas distribuidas por el sistema operativo no reconocen esa opción. Antes de operar, comprueba que aparece en `gh run list --help` y actualiza GitHub CLI desde una fuente oficial si falta. Si el script informa que no encontró un run después de enviar el dispatch, inspecciona los runs existentes antes de volver a enviarlo: el workflow podría haberse iniciado aunque la consulta local haya fallado.
+`scripts/ciclo.sh` no usa `gh run list --event` (versiones antiguas del paquete del sistema no lo reconocen): `infra.yml` solo se dispara por `workflow_dispatch` y basta el título exacto del run. Aun así, si `gh` es muy antiguo, actualízalo desde una fuente oficial. Si el script informa que no encontró un run después de enviar el dispatch, inspecciona los runs existentes antes de volver a enviarlo: el workflow podría haberse iniciado aunque la consulta local haya fallado.
 
 ```bash
 bash scripts/check-aws-login.sh

@@ -23,6 +23,12 @@ if tool == 'aws':
         sys.exit(0 if e('FAKE_BUCKET') == '1' or os.path.exists(os.path.join(os.path.dirname(e('FAKE_LOG')), 'bucket-creado')) else 1)
     elif a[:2] == ['iam', 'get-user']: rc('FAKE_USER')
     elif a[:2] == ['iam', 'create-access-key']: print(json.dumps({'AccessKey': {'AccessKeyId': 'AKIAEJEMPLO', 'SecretAccessKey': ''' + repr(SECRETO) + r'''}}))
+    elif a[:2] == ['service-quotas', 'list-service-quotas']:
+        if e('FAKE_QUOTAS') == 'error': sys.exit(254)
+        v = 0 if e('FAKE_QUOTAS') == 'cero' else 100000
+        print(json.dumps({'Quotas': [{'QuotaName': 'Cross-region model inference tokens per day for Amazon Nova Micro', 'Value': v},
+                                     {'QuotaName': 'Cross-region model inference requests per minute for Amazon Nova Micro', 'Value': 100},
+                                     {'QuotaName': 'Otra cuota de otro modelo', 'Value': 0}]}))
     elif a[:1] == ['bedrock']: print(json.dumps({'authorizationStatus': 'AUTHORIZED', 'regionAvailability': 'AVAILABLE', 'entitlementAvailability': 'AVAILABLE'}))
 elif tool == 'git':
     if 'merge-base' in a: sys.exit(int(e('FAKE_BEHIND')))
@@ -107,6 +113,33 @@ class Preparar(unittest.TestCase):
             self.assertIn(esperado, p.stdout)
         # Sin bucket no hay estado donde planificar ci-roles.
         self.assertNotRegex(calls, r'terraform .*ci-roles plan')
+
+    # --- cuotas de Bedrock: solo aviso ---
+    def test_cuota_de_bedrock_en_cero_avisa_sin_bloquear(self):
+        p, calls = self.run_script(cuenta=PREPARADA, apply=False, FAKE_QUOTAS='cero')
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn('Bedrock no podrá invocarse en esta cuenta: cuota en 0; pide aumento en Service Quotas o sáltalo', p.stdout)
+        self.assertIn('service-quotas list-service-quotas --service-code bedrock --region us-east-2', calls)
+        self.assertIn('Falta / requiere tu atención (1)', p.stdout)
+
+    def test_cuota_de_bedrock_con_valor_no_avisa(self):
+        p, _ = self.run_script(cuenta=PREPARADA, apply=False)
+        self.assertNotIn('cuota en 0', p.stdout)
+        self.assertIn('Falta / requiere tu atención (0)', p.stdout)
+
+    def test_cuota_de_bedrock_ilegible_es_aviso_no_error(self):
+        p, _ = self.run_script(cuenta=PREPARADA, apply=False, FAKE_QUOTAS='error')
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn('no se pudieron consultar las cuotas de Bedrock', p.stdout)
+
+    def test_resumen_del_apply_no_lista_el_marcador_de_ci_roles_pendiente(self):
+        p, _ = self.run_script('APLICAR\n', plan_rc=2, cuenta=VACIA)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        resumen = p.stdout.split('== Resumen ==')[1]
+        self.assertNotIn('se planifica tras crear el bucket', resumen)
+        self.assertIn('ci-roles: Plan:', resumen)
+        plan = self.run_script(cuenta=VACIA, apply=False)[0]
+        self.assertIn('se planifica tras crear el bucket', plan.stdout)
 
     # --- cuenta vacía: crea todo ---
     def test_cuenta_vacia_crea_bucket_identidad_roles_y_github_en_orden(self):

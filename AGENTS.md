@@ -21,6 +21,8 @@ Si falta preparación, guiar un paso por vez y esperar cada resultado:
 4. Tras aprobación, el propietario ejecuta `--apply` y escribe `APLICAR`. Una identidad CI existente no se modifica ni se le rotan claves.
 5. Repetir el plan y resolver faltantes antes de iniciar la primera misión de [MEJORAS.md](MEJORAS.md).
 
+Si `scripts/install-tools.sh` necesita sudo (lo detecta con `sudo -n true`), lo ejecuta el usuario en su propia terminal; el agente no lo intenta.
+
 Sin configuración válida, sesión o herramientas, indicar qué falta; no improvisar otra ruta de despliegue. Detalle en [COMANDOS.md](COMANDOS.md).
 
 ## Modos de trabajo
@@ -30,7 +32,7 @@ Sin configuración válida, sesión o herramientas, indicar qué falta; no impro
 - **LIBRE**, solo si el propietario lo activa expresamente para una misión: permite el ciclo completo con tipos ya en `main`, nombres `lab-*`, `count` ≤ 2 y costo total estimado ≤ 0,10 USD/h. Retirar lo creado al terminar salvo indicación contraria. No incluye preparación IAM, recursos permanentes, operaciones en la consola ni merge. Detenerse ante dos fallos seguidos o al superar el límite.
 
 Dos atajos del modo LIBRE, válidos solo si el propietario los pide con esas palabras; activarlos cuenta como la autorización específica de Lambda (URL pública) y del `verify` de Bedrock, y no hace falta pedir excepciones a mano:
-- **«despliega todo»**: los 5 tipos de [índice](#índice-de-tipos) con `name` `demo` y `count` 1, cada uno por `plan` → `apply` → `verify` con [ciclo.sh](scripts/ciclo.sh), sin destruir. Si un tipo ya está desplegado (`plan` con 0 cambios) pasar directo a `verify`. Al terminar, informar costo por hora y cómo retirarlo.
+- **«despliega todo»**: los 5 tipos de [índice](#índice-de-tipos) con `name` `demo` y `count` 1, cada uno por `plan` → `apply` → `verify` con [ciclo.sh](scripts/ciclo.sh), sin destruir. Si un tipo ya está desplegado (`plan` con 0 cambios) pasar directo a `verify`. Si el `verify` de Bedrock falla por cuota o throttling, no reintentar: informarlo y seguir con los demás tipos; ese fallo no cuenta para la regla de dos fallos seguidos. Al terminar, informar costo por hora y cómo retirarlo.
 - **«destruye todo»**: orden inverso (Lambda, Budgets, EC2, Bedrock, DynamoDB), solo recursos `lab-<name>-*` del `name` indicado, cada uno por `plan-destroy` → `destroy`. Al final, una comprobación de solo lectura (`aws` cli con la sesión del propietario, o los runs de `ciclo.sh evidencia`) de que no queda nada de `lab-<name>-*`; el bucket de estado y los roles CI no se tocan.
 Se aplican los mismos límites que al modo LIBRE (`count` ≤ 2, ≤ 0,10 USD/h, dos fallos seguidos o límite superado → detenerse) y el resto de reglas duras.
 

@@ -23,6 +23,15 @@ if command -v aws >/dev/null 2>&1; then
     fi
 fi
 
+# Qué falta por instalar; si hace falta sudo y no está disponible sin contraseña, no se intenta nada.
+faltan=()
+for t in terraform aws python3; do command -v "$t" >/dev/null 2>&1 || faltan+=("$t"); done
+if (( ${#faltan[@]} )) && ! sudo -n true 2>/dev/null; then
+    echo "Falta instalar: ${faltan[*]}. Hace falta sudo y no está disponible sin contraseña." >&2
+    echo 'Ejecuta bash scripts/install-tools.sh en tu propia terminal (pide tu contraseña de sudo).' >&2
+    exit 1
+fi
+
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
