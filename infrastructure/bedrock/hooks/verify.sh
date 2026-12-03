@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify propio de Bedrock: cada perfil del estado está ACTIVE (APPLICATION) y responde a cuatro invocaciones reales:
+# Verify propio de Bedrock: cada perfil del estado está ACTIVE (APPLICATION) y responde a tres invocaciones reales:
 # converse y invoke-model (CLI) y converse-stream (boto3, inferencia en streaming).
 # Se conservan converse, invoke-model y converse-stream hasta validar en una cuenta nueva cuál de ellas marca la actividad
 # del widget «Explore AWS» de la consola (en la cuenta del propietario la marcaron ConverseStream e InvokeModel, no Converse).

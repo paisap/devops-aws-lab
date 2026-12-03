@@ -40,12 +40,13 @@ Si la consola no muestra nada, revisa primero la región. Los nombres exactos sa
 
 - Ubuntu o Windows con WSL.
 - Cuenta AWS con un usuario administrador que **no sea root**: el script lo rechaza en [scripts/preparar-cuenta.sh:48](scripts/preparar-cuenta.sh#L48).
+- En una cuenta nueva, con root crea un usuario IAM administrador y activa MFA en root.
 - Cuenta GitHub y su CLI `gh`.
 - Tu propia copia del repositorio con **Use this template**, con Actions habilitadas.
 
 ## Empieza aquí
 
-1. **Prepara tu copia.** Clona tu repositorio, revisa los [requisitos y acceso local](docs/aws-local-access.md) y ejecuta primero `bash scripts/install-tools.sh`, luego `bash scripts/test-local.sh`.
+1. **Prepara tu copia.** Créala con `gh repo create mi-lab --template paisap/devops-aws-lab --private --clone` desde una carpeta donde no exista ya una con ese nombre (si falla, mira [Crear una copia desde la terminal](COMANDOS.md#crear-una-copia-desde-la-terminal)); entra en ella, revisa los [requisitos y acceso local](docs/aws-local-access.md) y ejecuta primero `bash scripts/install-tools.sh`, luego `bash scripts/test-local.sh`.
 2. **Configura tu cuenta.** Ajusta [lab.env](lab.env), inicia tú las sesiones AWS y GitHub y sigue [la preparación](COMANDOS.md#preparar-una-cuenta-nueva): plan, aprobación y `--apply`. Actions necesita `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` **del usuario CI, no del administrador**, y `AWS_ACCOUNT_ID` ([.github/workflows/infra.yml:76–78](.github/workflows/infra.yml#L76-L78)).
 3. **Elige DynamoDB.** Sigue [la guía de Actions](comandoshuman.md) o [los comandos](COMANDOS.md).
 4. **Completa el ciclo.** Revisa el plan y el costo, aprueba, verifica el recurso en tu consola y autoriza su retirada con otro plan. Continúa con la [cola de misiones](MEJORAS.md).

@@ -33,7 +33,7 @@ disparar() {
   gh workflow run "$WORKFLOW" --ref main -f "directory=infrastructure/$tipo" -f "name=$name" -f "operation=$op" "$@" >&2
   local i id
   for ((i = 0; i < FIND_TRIES; i++)); do
-    id=$(gh run list --workflow "$WORKFLOW" --event workflow_dispatch --limit 30 --json databaseId,displayTitle |
+    id=$(gh run list --workflow "$WORKFLOW" --limit 30 --json databaseId,displayTitle |
       python3 -c "
 import json,sys
 title,last=sys.argv[1],int(sys.argv[2])

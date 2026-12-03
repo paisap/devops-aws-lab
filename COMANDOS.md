@@ -12,6 +12,23 @@ Requiere Git y tar. Ejecuta tres suites Python y `fmt`, `init`, `validate` y tes
 
 `terraform init` puede descargar proveedores del registro público. `TF_LOCAL_PROVIDER_DIR` permite usar un espejo local compatible con los lockfiles. La suite no instala herramientas ni demuestra permisos IAM, facturación o despliegues reales. Revisa [install-tools.sh](scripts/install-tools.sh) si necesitas herramientas.
 
+## Crear una copia desde la terminal
+
+Ejecuta `gh repo create` desde una carpeta padre donde no exista ya el directorio local con el mismo nombre:
+
+```bash
+gh repo create mi-lab --template paisap/devops-aws-lab --private --clone
+```
+
+`--clone` intenta clonar en un directorio bajo la carpeta actual. Si ese destino ya existe, el repositorio remoto puede haberse creado aunque falle la clonación local. Para elegir otra ruta, crea primero el remoto sin `--clone` y clónalo después a un directorio nuevo:
+
+```bash
+gh repo create mi-lab --template paisap/devops-aws-lab --private
+gh repo clone OWNER/mi-lab ~/mi-lab-copia
+```
+
+Sustituye `OWNER` por tu usuario u organización de GitHub. Si la creación informa un error de clonación, comprueba si el remoto ya existe antes de volver a ejecutar `gh repo create`.
+
 ## Preparar una cuenta nueva
 
 Una vez por cuenta: repositorio propio con el laboratorio en `main`, AWS CLI v2 ≥ 2.32 para `aws login`, GitHub CLI, Python 3 y Terraform 1.17.2. Ajusta [lab.env](lab.env). El usuario inicia sus sesiones con una identidad no root y permisos de administración para esta preparación:
@@ -41,7 +58,7 @@ AWS_PROFILE=mi-lab aws iam create-access-key --user-name devops-lab-operator --o
 for n,f in (("AWS_ACCESS_KEY_ID","AccessKeyId"),("AWS_SECRET_ACCESS_KEY","SecretAccessKey")): subprocess.run(["gh","secret","set",n],input=k[f],text=True,check=True)'
 ```
 
-Si la cuenta conserva roles `infra-*-ci` de una instalación anterior con otro bucket, el plan de roles intentará crearlos de nuevo y fallará: retíralos o reutiliza ese bucket en `STATE_BUCKET`. Comprueba también la disponibilidad de Bedrock. `--apply` se niega si la copia está detrás de `origin/main` o el plan IAM destruye/reemplaza recursos; no eludas ese control sin revisar la causa.
+Si la cuenta conserva roles `infra-*-ci` de una instalación anterior con otro bucket, el plan de roles intentará crearlos de nuevo y fallará: retíralos o reutiliza ese bucket en `STATE_BUCKET`. Comprueba también Bedrock: `preparar-cuenta.sh` avisa si una cuota de inferencia de Nova Micro está en 0 (el aviso no bloquea la preparación); detalle de las cuotas en la [ficha de Bedrock](docs/missions.md#2-bedrock--un-perfil-de-inferencia). Revisa también el costo de las tres invocaciones reales antes de `verify`. `--apply` se niega si la copia está detrás de `origin/main` o el plan IAM destruye/reemplaza recursos; no eludas ese control sin revisar la causa.
 
 Las variables de entorno prevalecen sobre `lab.env`. Sin `STATE_BUCKET` se deriva el nombre por cuenta y región; sin `STATE_REGION` se usa `LAB_REGION`. No publiques valores propios. Más detalles de autenticación en [acceso local](docs/aws-local-access.md).
 

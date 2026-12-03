@@ -6,6 +6,8 @@ Usa una identidad **no root**. El usuario inicia sesión personalmente, con MFA 
 
 Para preparar la cuenta necesitas Git, GitHub CLI (`gh`), Python 3, Terraform 1.17.2 y AWS CLI v2. `aws login` requiere CLI ≥ 2.32 y permisos de inicio de sesión, como `SignInLocalDevelopmentAccess` según la guía oficial. Los permisos para recursos son adicionales.
 
+`scripts/ciclo.sh` no usa `gh run list --event` (versiones antiguas del paquete del sistema no lo reconocen): `infra.yml` solo se dispara por `workflow_dispatch` y basta el título exacto del run. Aun así, si `gh` es muy antiguo, actualízalo desde una fuente oficial. Si el script informa que no encontró un run después de enviar el dispatch, inspecciona los runs existentes antes de volver a enviarlo: el workflow podría haberse iniciado aunque la consulta local haya fallado.
+
 ```bash
 bash scripts/check-aws-login.sh
 # Solo comprueba la versión local, no autentica ni consulta AWS.
@@ -34,7 +36,7 @@ Restringe quién modifica workflows y accede a Secrets. Una confirmación escrit
 
 ## Instalar o actualizar herramientas
 
-Comprueba `type -a aws` y `aws --version` antes de instalar; varias instalaciones pueden competir en `PATH`. Revisa [install-tools.sh](../scripts/install-tools.sh) y las versiones que fija. Para otra versión, sigue la guía oficial y verifica firma y procedencia antes de ejecutar el instalador.
+Comprueba `type -a aws`, `aws --version` y `gh --version` antes de instalar; varias instalaciones pueden competir en `PATH` y el paquete `gh` del sistema puede estar desactualizado. Revisa [install-tools.sh](../scripts/install-tools.sh) y las versiones que fija. Para otra versión, sigue las guías oficiales de [AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) y [GitHub CLI](https://github.com/cli/cli/blob/trunk/docs/install_linux.md), y verifica firma o checksum y procedencia antes de ejecutar el instalador.
 
 EC2 se accede por SSM, sin puerto 22 ni clave privada. Para `aws ssm start-session` instala Session Manager Plugin y usa un perfil autorizado. Los pasos están en [COMANDOS.md](../COMANDOS.md).
 
