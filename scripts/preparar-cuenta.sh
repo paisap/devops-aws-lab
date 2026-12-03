@@ -102,6 +102,15 @@ if av=$(aws bedrock get-foundation-model-availability --model-id "$model" --regi
     ok "modelo $model invocable en $lab_region"
   else miss "modelo $model no está listo en $lab_region: en la consola de Bedrock solicita acceso al modelo y repite (el script no automatiza la consola)"; fi
 else miss "no se pudo comprobar Bedrock ($model en $lab_region): revisa los permisos del perfil o la disponibilidad del modelo en esa región"; fi
+# Cuotas de inferencia de Nova Micro (tokens por día y tokens/solicitudes por minuto cross-region). Solo aviso: no bloquea la preparación.
+if quotas=$(aws service-quotas list-service-quotas --service-code bedrock --region "$lab_region" --output json 2>/dev/null); then
+  ceros=$(python3 -c 'import json,sys
+for q in json.load(sys.stdin).get("Quotas", []):
+    n = q.get("QuotaName", "").lower()
+    if "nova micro" in n and ("tokens per day" in n or "per minute" in n) and q.get("Value") == 0: print(q["QuotaName"])' <<<"$quotas" || true)
+  if [[ -n $ceros ]]; then miss 'Bedrock no podrá invocarse en esta cuenta: cuota en 0; pide aumento en Service Quotas o sáltalo'
+  else ok 'cuotas de inferencia de Nova Micro sin ceros'; fi
+else miss "no se pudieron consultar las cuotas de Bedrock en $lab_region (service-quotas:ListServiceQuotas): revísalas en Service Quotas"; fi
 
 echo '== 6. ci-roles: plan =='
 tf=(terraform "-chdir=$root/infrastructure/ci-roles")
@@ -120,10 +129,14 @@ plan_roles() {
   planned=1
 }
 if (( have_bucket )); then plan_roles
-else plan 'ci-roles: se planifica tras crear el bucket (su estado vive en él)'; fi
+else plan_pendiente='ci-roles: se planifica tras crear el bucket (su estado vive en él)'; plan "$plan_pendiente"; fi
 
 summary() {
   echo '== Resumen =='
+  # Tras --apply, ci-roles ya se planificó y aplicó: el marcador deja de ser cierto.
+  if (( apply && planned )) && [[ -n ${plan_pendiente:-} ]]; then
+    local c=(); for x in "${creado[@]}"; do [[ $x == "$plan_pendiente" ]] || c+=("$x"); done; creado=("${c[@]+"${c[@]}"}")
+  fi
   echo "Existía / sin cambios (${#existia[@]}):"; (( ${#existia[@]} )) && printf '  = %s\n' "${existia[@]}"
   if (( apply )); then echo "Creado o cambiado (${#creado[@]}):"; else echo "Se crearía con --apply (${#creado[@]}):"; fi
   (( ${#creado[@]} )) && printf '  + %s\n' "${creado[@]}"

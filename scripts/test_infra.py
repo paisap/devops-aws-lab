@@ -279,9 +279,35 @@ class VerifyGeneral(unittest.TestCase):
     def test_hook_que_falla_hace_fallar_verify(self):
         with tempfile.TemporaryDirectory() as t, mock.patch.object(im, 'run', return_value=b'1'), \
                 mock.patch.object(im, 'drift', return_value=[]), \
-                mock.patch('subprocess.run', return_value=mock.Mock(returncode=1)):
+                mock.patch('subprocess.run', return_value=mock.Mock(returncode=1, stdout=b'', stderr=b'')):
             with self.assertRaisesRegex(RuntimeError, 'verify propio'):
                 im.verify(im.resolve_dir('infrastructure/dynamodb'), CFG, 'demo', self.STATE, t)
+
+    def test_hook_que_falla_imprime_codigo_de_aws_enmascarado_y_acotado(self):
+        err = (b'ruido SECRETO\nbotocore.errorfactory.ThrottlingException: An error occurred (ThrottlingException) when calling the Converse '
+               b'operation: Too many tokens per day arn:aws:bedrock:us-east-2:123456789012:x\n' + b'otro ValidationError 123456789012\n' * 5 +
+               b'ErrorA ThrottlingException\nAccessDeniedException final\n')
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(im, 'run', return_value=b'1'), \
+                mock.patch.object(im, 'drift', return_value=[]), contextlib.redirect_stdout(out), \
+                mock.patch('subprocess.run', return_value=mock.Mock(returncode=1, stdout=b'RESULTADO: x\n', stderr=err)):
+            with self.assertRaisesRegex(RuntimeError, 'verify propio'):
+                im.verify(im.resolve_dir('infrastructure/dynamodb'), CFG, 'demo', self.STATE, t)
+        lineas = out.getvalue().splitlines()
+        self.assertLessEqual(len(lineas), 3)
+        self.assertIn('ThrottlingException', lineas[0])
+        self.assertIn('Too many tokens per day', lineas[0])
+        self.assertNotIn('SECRETO', out.getvalue())
+        self.assertNotRegex(out.getvalue(), r'123456789012|arn:aws')
+
+    def test_hook_que_falla_sin_codigo_de_aws_no_imprime_nada(self):
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(im, 'run', return_value=b'1'), \
+                mock.patch.object(im, 'drift', return_value=[]), contextlib.redirect_stdout(out), \
+                mock.patch('subprocess.run', return_value=mock.Mock(returncode=1, stdout=b'dato SECRETO\n', stderr=b'otra cosa\n')):
+            with self.assertRaises(RuntimeError):
+                im.verify(im.resolve_dir('infrastructure/dynamodb'), CFG, 'demo', self.STATE, t)
+        self.assertEqual(out.getvalue(), '')
 
     def test_estado_vacio_falla(self):
         with self.assertRaisesRegex(ValueError, 'sin recursos|no contiene'):
