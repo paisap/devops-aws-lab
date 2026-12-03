@@ -41,7 +41,7 @@ AWS_PROFILE=mi-lab aws iam create-access-key --user-name devops-lab-operator --o
 for n,f in (("AWS_ACCESS_KEY_ID","AccessKeyId"),("AWS_SECRET_ACCESS_KEY","SecretAccessKey")): subprocess.run(["gh","secret","set",n],input=k[f],text=True,check=True)'
 ```
 
-Si la cuenta conserva roles `infra-*-ci` de una instalación anterior con otro bucket, el plan de roles intentará crearlos de nuevo y fallará: retíralos o reutiliza ese bucket en `STATE_BUCKET`. Comprueba también la disponibilidad de Bedrock. `--apply` se niega si la copia está detrás de `origin/main` o el plan IAM destruye/reemplaza recursos; no eludas ese control sin revisar la causa.
+Si la cuenta conserva roles `infra-*-ci` de una instalación anterior con otro bucket, el plan de roles intentará crearlos de nuevo y fallará: retíralos o reutiliza ese bucket en `STATE_BUCKET`. Comprueba también Bedrock. La comprobación de disponibilidad confirma autorización y disponibilidad regional del modelo, pero no las cuotas efectivas de inferencia; un modelo puede aparecer disponible y aun así responder con throttling por una cuota de cuenta. Antes de `verify`, revisa las cuotas de Bedrock en Service Quotas y el costo de las tres invocaciones reales. `--apply` se niega si la copia está detrás de `origin/main` o el plan IAM destruye/reemplaza recursos; no eludas ese control sin revisar la causa.
 
 Las variables de entorno prevalecen sobre `lab.env`. Sin `STATE_BUCKET` se deriva el nombre por cuenta y región; sin `STATE_REGION` se usa `LAB_REGION`. No publiques valores propios. Más detalles de autenticación en [acceso local](docs/aws-local-access.md).
 

@@ -30,7 +30,7 @@ Revisa [costos](aws-free-tier.md) antes de crear: la preparación persistente no
 
 **Creas:** perfiles que copian el perfil de sistema de Nova Micro; prefijo `us.` o `eu.` según región. Tipo `bedrock`, carpeta [infrastructure/bedrock](../infrastructure/bedrock/). Necesitas acceso al modelo en tu cuenta.
 
-**Compruebas:** `verify` exige perfil `ACTIVE` y `APPLICATION`, y hace **tres invocaciones reales por perfil** (`converse`, `invoke-model`, `converse-stream`), cada una con respuesta de texto. En consola → Bedrock → perfiles de inferencia, revisa nombre y región.
+**Compruebas:** `verify` exige perfil `ACTIVE` y `APPLICATION`, y hace **tres invocaciones reales por perfil** (`converse`, `invoke-model`, `converse-stream`), cada una con respuesta de texto. Antes, comprueba que tu cuenta tiene las cuotas de inferencia necesarias en esa región: la disponibilidad y autorización del modelo no garantizan que las invocaciones estén permitidas por las cuotas. Un perfil puede estar `ACTIVE` y el modelo disponible, pero las llamadas responder con throttling por un límite de cuenta. En consola → Bedrock → perfiles de inferencia, revisa nombre y región.
 
 **Retiras:** plan-destroy, aprobación y destroy. Desaparece el perfil de aplicación, no el modelo base.
 
