@@ -2,139 +2,80 @@
 
 **Tu cuenta. Tu infraestructura. Una base para seguir construyendo.**
 
-Imagina abrir GitHub, revisar un plan y aprobar la creación de tu propio servidor Ubuntu. Después entras a su terminal y compruebas que está funcionando. Lo que antes era una carpeta con código ahora es infraestructura real en tu cuenta de AWS.
+Tú apruebas un plan en GitHub. Minutos después, puedes abrir una terminal en tu propio servidor Ubuntu. Terraform crea los recursos en tu cuenta de AWS y GitHub Actions te permite seguir cada paso, desde la web o con Claude Code.
 
-Este laboratorio te entrega un punto de partida para construir tu propio entorno en la nube: **Terraform describe los recursos y GitHub Actions automatiza su despliegue, verificación y retirada**. Puedes seguir el recorrido desde la web, la terminal o con Claude Code, manteniendo en tus manos las decisiones de costo y permisos.
-
-Empiezas con **cinco misiones: una base de datos, un perfil para usar IA, un servidor, un presupuesto y una función con URL pública**. Pero el aprendizaje no termina en esos cinco recursos: te llevas un patrón de infraestructura como código que puedes estudiar, repetir y extender con nuevos tipos, sus pruebas y sus permisos.
-
-**Empieza pequeño. Entiende cada paso. Hazlo tuyo.**
-
-**[Use this template → crea tu copia](https://github.com/paisap/devops-aws-lab/generate)** · **[Prepara tu cuenta](../../COMANDOS.md#preparar-una-cuenta-nueva)** · **[Conoce las cinco misiones](../missions.md)**
-
-> **¿Y los US$100 en créditos?** Si tu cuenta muestra una oferta para obtener créditos completando actividades, revisa allí el importe, los requisitos y la vigencia. Estas cinco misiones son prácticas educativas: todavía no hay evidencia suficiente en el repositorio para afirmar que completarlas permita reclamar US$100. El beneficio lo determina AWS; el laboratorio no concede ni reclama créditos.
+Empiezas con cinco misiones: una base de datos, un perfil para usar IA, un servidor, un presupuesto y una función con URL pública. Te llevas una base de infraestructura como código que puedes estudiar, repetir y extender: automatizas el recorrido y mantienes en tus manos las decisiones de costo y permisos.
 
 **Plan en GitHub → tu aprobación → recurso real en tu consola → verificación → plan de retirada → tu aprobación → destrucción.**
 
 El mismo [workflow Infra](../../.github/workflows/infra.yml) sirve para las cinco prácticas.
 
-## Cinco misiones para empezar a construir
+## Cinco prácticas
 
-| Qué puedes hacer | Cómo compruebas que funcionó | Qué genera costo |
+| Práctica | Qué aprendes | Costo orientativo (USD) |
 |---|---|---|
-| **DynamoDB · Tu primera base de datos.** Crea una tabla NoSQL bajo demanda. | `verify` exige estado `ACTIVE`; encuéntrala en DynamoDB → Tablas. La verificación no escribe ni lee datos de prueba. | Almacenamiento y solicitudes; casi cero vacía, sin garantía de gratuidad. |
-| **Bedrock · Tu entrada a la IA.** Crea un perfil de aplicación de Nova Micro para identificar su uso. | Comprueba el perfil y hace **tres invocaciones reales por perfil**: `converse`, `invoke-model` y `converse-stream`. | Crear el perfil no tiene cargo. Las llamadas cortas del verify se estiman en **< US$0,00003 por perfil**. |
-| **EC2 · Tu servidor Ubuntu.** Crea una `t3.micro` con Ubuntu 26.04 LTS y acceso por Session Manager, sin SSH. | Instancia `running` y SSM `Online`; puedes abrir una sesión con un perfil autorizado. | ≈ **US$0,0165/h** por instancia en `us-east-2`, con cómputo, IPv4 y disco. Transferencia y extras aparte. |
-| **Budgets · Aprende a mirar el gasto.** Crea un presupuesto mensual de US$5. | Comprueba que exista y sea `COST` y `MONTHLY`; revísalo en Billing → Budgets. | Sin cargo para esta configuración de seguimiento. **No envía alertas ni bloquea el gasto.** |
-| **Lambda · Tu primera respuesta por HTTPS.** Publica un «Hola mundo» con Function URL. | Función `Active` y HTTP 200 con «Hola mundo». `apply` y `verify` muestran la URL. | Solicitudes, ejecución, logs y transferencia; la URL pública puede recibir tráfico ajeno. |
+| DynamoDB | Una tabla NoSQL bajo demanda | Casi cero vacía; almacenamiento y lecturas/escrituras se cobran por uso. |
+| Bedrock | Un perfil de inferencia de Nova Micro | Crear el perfil: 0. **El verify hace 3 invocaciones reales por perfil**; estimación < 0,00003 por perfil para las llamadas cortas del laboratorio. |
+| EC2 | Ubuntu y acceso por Session Manager, sin SSH | ≈ 0,0165/h por instancia en `us-east-2`, incluyendo IPv4 y disco de 8 GB; destruir al terminar. |
+| Budgets | Un presupuesto mensual de 5 USD | 0 para este presupuesto de seguimiento; **sin alertas ni bloqueo de gasto**. |
+| Lambda | Una Function URL pública «Hola mundo» | Sin cómputo en reposo; solicitudes, ejecución, logs y transferencia pueden generar cargos. |
 
-Las cifras son [estimaciones del laboratorio](../aws-free-tier.md), no tarifas actuales comprobadas ni promesas de Free Tier. El bucket de estado también tiene costo propio. Autoriza la exposición pública de Lambda y revisa el costo del verify de Bedrock antes de ejecutarlos.
+[Fichas de práctica](../missions.md) · [Costos y Free Tier](../aws-free-tier.md). Son estimaciones, no garantías de gratuidad; el bucket de estado tiene costo propio.
 
-## Antes del primer despliegue
+## Qué vas a ver en tu consola
 
-Necesitas **Ubuntu o Windows con WSL**, tu cuenta GitHub con Actions habilitado y una identidad AWS administradora **no root** para la preparación. En una cuenta nueva, crea el usuario IAM administrador desde root y activa MFA en root.
+Todo lo que crea el laboratorio se llama `lab-<name>-1` (`-2`, `-3` si pides más de uno); `<name>` es el nombre que eliges al lanzar (por ejemplo `demo`). **Budgets es global** (se ve en la consola sin importar la región); **todo lo demás está en la región de `LAB_REGION`** (por defecto `us-east-2`): elige esa región arriba a la derecha de la consola o no verás nada.
 
-1. **Crea tu copia y clónala.** Usa el botón **Use this template** o sigue [la preparación desde la terminal](../../COMANDOS.md#crear-una-copia-desde-la-terminal).
-2. **Prepara las herramientas.** Revisa [acceso local](../aws-local-access.md). Necesitas Git, GitHub CLI, Python 3, Terraform **1.17.2** y AWS CLI v2; `aws login` requiere **2.32 o posterior**.
-3. **Instala y comprueba desde tu terminal:**
+| Práctica | Qué es, en simple | Dónde lo encuentras | Qué más crea | Cómo sabes que funciona | Costo y cómo borrarlo |
+|---|---|---|---|---|---|
+| DynamoDB | Una tabla de base de datos que no necesita servidor. | DynamoDB → Tablas → región de `LAB_REGION` → `lab-<name>-1`. | Nada más. | El estado de la tabla es **Activa**; `verify` imprime `RESULTADO: dynamodb tabla … ACTIVE`. | Casi cero vacía. Plan de retirada → aprobar → `destroy`. |
+| Bedrock | Un acceso con nombre propio a un modelo de IA (Nova Micro) para poder medir su uso. | Amazon Bedrock → Inference profiles (perfiles de inferencia) → Application → región de `LAB_REGION` → `lab-<name>-1`. | Nada más (el permiso de invocación está en los roles de preparación). | Estado **Active**; `verify` invoca el modelo y imprime `RESULTADO: bedrock perfil … 3/3 invocaciones OK`. | Crearlo no cuesta; cada `verify` hace 3 invocaciones por perfil (centésimas de centavo). `destroy` lo borra. |
+| EC2 | Un servidor Ubuntu pequeño al que entras sin SSH, por Session Manager. | EC2 → Instancias → región de `LAB_REGION` → `lab-<name>-1`. | Un rol y un perfil de instancia para SSM (`lab-<name>-1-ssm`) y un grupo de seguridad `lab-<name>-1` sin puertos de entrada. | Estado **En ejecución** y en Systems Manager → Fleet Manager aparece **Online**; `verify` imprime `RESULTADO: ec2 … running, SSM Online`. | ≈ 0,0165 USD/h por instancia: **destrúyela al terminar**. `destroy` borra instancia, rol, perfil y grupo. |
+| Budgets | Un aviso de seguimiento de gasto mensual (5 USD), sin alertas ni bloqueo. | Billing and Cost Management → Budgets (global, no depende de la región) → `lab-<name>-1`. | Nada más. | El presupuesto aparece como mensual de costo; `verify` imprime `RESULTADO: cost-budget …`. | Sin cargo. `destroy` lo borra. |
+| Lambda | Una función pequeña con una dirección web pública que responde «Hola mundo». | Lambda → Funciones → región de `LAB_REGION` → `lab-<name>-1`. | Un rol de ejecución (`lab-fn-<name>-1`) y un grupo de logs `/aws/lambda/lab-<name>-1` (7 días) en CloudWatch → Grupos de registros. | Abre la URL que imprime `apply`/`verify` y ves «Hola mundo»; `verify` imprime `RESULTADO: lambda URL pública HTTP 200`. | Sin cómputo en reposo; solicitudes, logs y transferencia pueden cobrar. `destroy` borra función, URL, rol y logs. |
 
-   ```bash
-   bash scripts/install-tools.sh
-   bash scripts/test-local.sh
-   ```
+Si la consola no muestra nada, revisa primero la región. Los nombres exactos salen en los runs de Actions.
 
-   Si el instalador necesita sudo, ejecútalo tú en tu terminal. Las pruebas locales usan proveedores simulados; no despliegan infraestructura ni demuestran permisos reales en AWS.
+## Qué se cierra al destruir y qué no
 
-4. **Configura [lab.env](../../lab.env)** e inicia personalmente las sesiones AWS y GitHub. También puedes usar IAM Identity Center si ya está configurado.
-5. **Completa la [preparación de cuenta](../../COMANDOS.md#preparar-una-cuenta-nueva):** plan, revisión de costo y permisos, aprobación y `--apply` por el propietario, escribiendo `APLICAR`. Repite el plan para confirmar que no hay faltantes.
+- La URL pública de Lambda deja de existir con su `destroy`.
+- Destruir una práctica **no** borra la preparación: el bucket de estado y los roles CI siguen ahí y se gestionan aparte.
+- `scripts/ciclo.sh` solo necesita `gh` autenticado, no una sesión AWS local; las comprobaciones con `aws` cli (por ejemplo la revisión final en tu consola o `aws ssm start-session`) sí la necesitan.
 
-La preparación configura el bucket de estado cifrado, versionado y privado, la identidad CI, los roles por tipo y el environment `infra-lab`. Actions usa `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` **del usuario CI, no del administrador**, más `AWS_ACCOUNT_ID`. La autenticación actual utiliza claves IAM en GitHub Secrets y asunción de roles, no OIDC; si la identidad CI existe, la preparación no crea ni rota sus claves.
+## Antes de empezar
 
-## De un plan a tu servidor: el ciclo completo
+- Ubuntu o Windows con WSL.
+- Cuenta AWS con un usuario administrador que **no sea root**: el script lo rechaza en [scripts/preparar-cuenta.sh:48](../../scripts/preparar-cuenta.sh#L48).
+- En una cuenta nueva, con root crea un usuario IAM administrador y activa MFA en root.
+- Cuenta GitHub y su CLI `gh`.
+- Tu propia copia del repositorio con **Use this template**, con Actions habilitadas.
 
-El itinerario educativo comienza con [DynamoDB](../missions.md). EC2 permite visualizar el recorrido completo: crear, entrar y retirar.
+## Empieza aquí
 
-El módulo usa la VPC por defecto de la región y crea una `t3.micro` Ubuntu 26.04 LTS amd64, disco gp3 cifrado de 8 GB, rol y perfil SSM y grupo de seguridad sin puertos de entrada. No crea una red nueva ni usa clave SSH, puerto 22 o servidor web.
+1. **Prepara tu copia.** Créala con `gh repo create mi-lab --template paisap/devops-aws-lab --private --clone` desde una carpeta donde no exista ya una con ese nombre (si falla, mira [Crear una copia desde la terminal](../../COMANDOS.md#crear-una-copia-desde-la-terminal)); entra en ella, revisa los [requisitos y acceso local](../aws-local-access.md) y ejecuta primero `bash scripts/install-tools.sh`, luego `bash scripts/test-local.sh`.
+2. **Configura tu cuenta.** Ajusta [lab.env](../../lab.env), inicia tú las sesiones AWS y GitHub y sigue [la preparación](../../COMANDOS.md#preparar-una-cuenta-nueva): plan, aprobación y `--apply`. Actions necesita `AWS_ACCESS_KEY_ID` y `AWS_SECRET_ACCESS_KEY` **del usuario CI, no del administrador**, y `AWS_ACCOUNT_ID` ([.github/workflows/infra.yml:76–78](../../.github/workflows/infra.yml#L76-L78)).
+3. **Elige DynamoDB.** Sigue [la guía de Actions](../../comandoshuman.md) o [los comandos](../../COMANDOS.md).
+4. **Completa el ciclo.** Revisa el plan y el costo, aprueba, verifica el recurso en tu consola y autoriza su retirada con otro plan. Continúa con la [cola de misiones](../../MEJORAS.md).
 
-**Primero, el plan.** Con la cuenta preparada:
+En Claude Code, desde la raíz del repositorio:
+> Lee CLAUDE.md y guíame en modo GUIADO para preparar mi cuenta y hacer la primera misión pendiente de MEJORAS.md. Explícame el costo y espera mi aprobación antes de aplicar o destruir.
 
-```bash
-bash scripts/ciclo.sh plan ec2 demo 1
-```
+## Al terminar
 
-Abre el run y revisa recursos, región, cantidad, commit y costo. Conserva su ID y aprueba ese plan antes de continuar. Ejecuta cada paso por separado; los marcadores entre `<...>` se sustituyen:
+- Destruye cada práctica con su plan de retirada y tu aprobación.
+- Comprueba en la consola que no quedó ningún recurso de la práctica; el bucket de estado y los roles CI persisten.
+- Borra las llaves del usuario CI si no seguirás usando el laboratorio.
 
-```bash
-bash scripts/ciclo.sh apply <plan_run_id>
-bash scripts/ciclo.sh verify ec2 demo
-```
+Te recomendamos crear tu propia alerta de facturación: los presupuestos de esta práctica no envían avisos.
 
-Busca `lab-demo-1` en EC2 → Instancias, en tu región. `verify` comprueba `running` y SSM `Online`; puede esperar unos siete minutos. La señal esperada es `RESULTADO: ec2 … running, SSM Online`.
+## Regiones según el código
 
-**Después, tu terminal.** Con Session Manager Plugin y un perfil AWS autorizado, sustituye el ID y ajusta la región si corresponde:
+`LAB_REGION` usa `us-east-2` por defecto; una región en `resource.json` tiene prioridad. DynamoDB, EC2 y Lambda usan esa configuración y dependen de la disponibilidad regional; EC2 requiere VPC por defecto. Budgets fija `us-east-1` porque es global.
 
-```bash
-aws ssm start-session --profile mi-lab --target <instance-id> --region us-east-2
-```
+Bedrock admite estas regiones de origen en [su módulo](../../infrastructure/bedrock/main.tf) y [los roles](../../infrastructure/ci-roles/main.tf): `us-east-1`, `us-east-2`, `us-west-2`, `eu-central-1`, `eu-north-1`, `eu-south-1`, `eu-south-2`, `eu-west-1` y `eu-west-3`. El acceso al modelo y las cuotas dependen de tu cuenta.
 
-Dentro de Ubuntu, ejecuta `cat /etc/os-release` y sal con `exit`.
+## Por qué existe
 
-**Por último, la retirada.** No dejes el servidor encendido al terminar:
-
-```bash
-bash scripts/ciclo.sh plan-destroy ec2 demo
-```
-
-Revisa el nuevo plan y aprueba la retirada por separado. Usa el ID de **ese plan de destrucción**:
-
-```bash
-bash scripts/ciclo.sh destroy <plan_run_id>
-```
-
-Comprueba el resultado en Actions y la consola. Se retiran instancia, disco, grupo de seguridad, perfil y rol del despliegue.
-
-## La misma operación, tres maneras de recorrerla
-
-- **Web:** GitHub → Actions → Infra → Run workflow. La [guía visual](../../comandoshuman.md) explica los inputs y confirmaciones.
-- **Terminal:** [ciclo.sh](../../scripts/ciclo.sh) identifica la ejecución que dispara y espera su resultado. Requiere `gh` autenticado y Python 3, sin sesión AWS local; las consultas con AWS CLI y el acceso SSM sí necesitan una.
-- **Claude Code:** desde la raíz de tu copia:
-
-  > Lee CLAUDE.md y guíame en modo GUIADO para preparar mi cuenta y hacer la primera misión pendiente de MEJORAS.md. Explícame el costo y espera mi aprobación antes de aplicar o destruir.
-
-El workflow opera desde **`main`**. `apply` y `destroy` toman tipo, nombre y cantidad del plan aprobado. Si cambia `main` o vence su artefacto —se conserva un día—, repite el plan y la aprobación. Tras una interrupción, consulta el run existente antes de reintentar.
-
-## Una base que puedes extender con criterio
-
-Lo reutilizable es el recorrido: módulos Terraform, configuración por tipo, verificaciones y un operador común. Para añadir otro tipo, sigue el patrón de [DynamoDB](../../infrastructure/dynamodb/): módulo, `resource.json`, pruebas, hook de verificación si hace falta y permisos CI acotados.
-
-Los nombres separan despliegues. El estado remoto se organiza así:
-
-```text
-cuentas/<cuenta>/<región>/<entorno>/<tipo>/<nombre>/terraform.tfstate
-```
-
-Puedes practicar con otro nombre, verificar la coexistencia de ambos y retirarlos por separado. El límite actual es **tres recursos por despliegue**; esta base extensible no implementa autoescalado ni capacidad ilimitada. Cambiar tipos o límites requiere revisar código y permisos.
-
-Los recursos principales se llaman `lab-<name>-1`, `-2` y `-3`. Mira los nombres exactos en los runs. `LAB_REGION` usa `us-east-2` por defecto; una región en `resource.json` tiene prioridad. Budgets es global y fija `us-east-1`.
-
-Bedrock admite como origen `us-east-1`, `us-east-2`, `us-west-2`, `eu-central-1`, `eu-north-1`, `eu-south-1`, `eu-south-2`, `eu-west-1` y `eu-west-3`. Disponibilidad, acceso al modelo y cuotas dependen de la cuenta. Un perfil activo no garantiza que puedas invocarlo: revisa los avisos de preparación y la [ficha de Bedrock](../missions.md#2-bedrock--un-perfil-de-inferencia).
-
-## Terminar bien también cuenta
-
-Cada retirada necesita su plan y aprobación. Verifica que desaparezcan los recursos de la práctica: un job omitido, un dispatch aceptado o un error de permisos no demuestra éxito ni ausencia.
-
-Destruir Lambda retira función, URL pública, rol y logs. Destruir Bedrock retira el perfil, no el modelo base. **La preparación permanece:** bucket de estado y sus versiones, identidad CI y roles de preparación se gestionan aparte; S3 puede seguir generando cargos.
-
-Si no continuarás usando el laboratorio, elimina las claves del usuario CI mediante una gestión autorizada. Configura tu propia alerta de facturación: el presupuesto de la práctica no envía avisos.
-
-Las pruebas locales comprueban código con simulaciones. Las comprobaciones en AWS requieren ejecuciones reales de tu copia y sus resultados de `verify`. Este README describe lo esperado; no acredita un despliegue ni una recompensa promocional.
-
-## Abre el código y sigue construyendo
-
-- [Preparación y comandos](../../COMANDOS.md) · [Guía de Actions](../../comandoshuman.md)
-- [Acceso, autenticación y permisos](../aws-local-access.md)
-- [Cinco misiones](../missions.md) · [Cola de aprendizaje](../../MEJORAS.md)
-- [Costos, Free Tier y créditos](../aws-free-tier.md)
-- [Infra](../../.github/workflows/infra.yml) · [Operador común](../../scripts/infra.py) · [Módulos Terraform](../../infrastructure/)
-
-**Empiezas con cinco misiones. Te llevas una base para construir las siguientes.**
+Para aprender siguiendo el camino del código a un recurso que puedes ver.
+Para practicar decisiones de costo y permisos, además de comandos.
+Para que puedas repetirlo, cambiarlo y hacerlo tuyo.

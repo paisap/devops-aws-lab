@@ -4,7 +4,7 @@
 
 **[V5 · Tu cuenta. Tu infraestructura. Una base para seguir construyendo.](README-v5.md)**
 
-Presenta el laboratorio como el punto de partida de un entorno propio y extensible, con cinco misiones y un ciclo automatizado. Distingue esa extensibilidad del autoescalado y deja explícito que reclamar US$100 no está demostrado por las prácticas del repositorio.
+Revisión acotada: toma el README de `origin/main` y cambia solo la apertura para presentar una base de infraestructura propia y extensible. Desde «Cinco prácticas» conserva el contenido de main; únicamente adapta las rutas de enlaces para que funcionen dentro de esta carpeta.
 
 ## Propuesta anterior: V4
 
