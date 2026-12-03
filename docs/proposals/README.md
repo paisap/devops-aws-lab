@@ -1,4 +1,14 @@
-# Tres maneras de entrar al mismo laboratorio
+# Propuestas para presentar el laboratorio
+
+## Nueva propuesta para revisión
+
+**[V4 · Un laboratorio de AWS que puedes hacer tuyo](README-v4.md)**
+
+La nueva versión abre con un recorrido concreto en EC2: revisar el plan, aprobar, entrar a Ubuntu por SSM y retirar los recursos. Acerca **Use this template** y la preparación al inicio, presenta las cinco prácticas en tres columnas y conecta web, terminal y agente con el mismo flujo.
+
+Esta es la propuesta actual para revisar. Las versiones V1–V3 quedan como antecedentes de la exploración; todavía no hay una alternativa seleccionada para reemplazar el README principal.
+
+## Exploración anterior
 
 Propuestas para conversar y elegir, todavía no para publicar. El [README principal](../../README.md) sigue siendo la entrada vigente.
 
@@ -40,7 +50,7 @@ Estas propuestas parten de `main` en `14034d5`. Las referencias de costos proced
 
 Lee una versión como si acabaras de llegar: ¿sabes dónde empezar, qué cuesta, cómo comprobarlo y cómo retirarlo? Después revisa la profundidad técnica en sus enlaces. No hay badges de éxito ni resultados de despliegue: esto es una propuesta documental.
 
-## Comprobaciones de esta entrega
+## Comprobaciones de la entrega inicial (V1–V3)
 
 - Revisión local de los cuatro documentos: 61 enlaces y anclas locales válidos, bloques de código cerrados y sin patrones de claves AWS, claves privadas ni IDs de cuenta.
 - `bash scripts/test-local.sh`, con `TMPDIR=/tmp/opencode` y `TF_LOCAL_PROVIDER_DIR` apuntando a un espejo local vacío para evitar descargas: **52 tests Python aprobados** y `fmt` de bootstrap aprobado. La suite se detuvo en `init` de bootstrap por falta del proveedor `hashicorp/aws`; la validación Terraform completa queda pendiente.
