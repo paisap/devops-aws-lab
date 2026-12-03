@@ -2,11 +2,17 @@
 
 ## Nueva propuesta para revisión
 
+**[V5 · Tu cuenta. Tu infraestructura. Una base para seguir construyendo.](README-v5.md)**
+
+Presenta el laboratorio como el punto de partida de un entorno propio y extensible, con cinco misiones y un ciclo automatizado. Distingue esa extensibilidad del autoescalado y deja explícito que reclamar US$100 no está demostrado por las prácticas del repositorio.
+
+## Propuesta anterior: V4
+
 **[V4 · Un laboratorio de AWS que puedes hacer tuyo](README-v4.md)**
 
 La nueva versión abre con un recorrido concreto en EC2: revisar el plan, aprobar, entrar a Ubuntu por SSM y retirar los recursos. Acerca **Use this template** y la preparación al inicio, presenta las cinco prácticas en tres columnas y conecta web, terminal y agente con el mismo flujo.
 
-Esta es la propuesta actual para revisar. Las versiones V1–V3 quedan como antecedentes de la exploración; todavía no hay una alternativa seleccionada para reemplazar el README principal.
+Las versiones V1–V4 quedan como antecedentes de la exploración; todavía no hay una alternativa seleccionada para reemplazar el README principal.
 
 ## Exploración anterior
 
