@@ -14,6 +14,8 @@ flowchart LR
 
 Un solo [workflow Infra](.github/workflows/infra.yml) maneja las cinco prácticas. Puedes empezar por una y seguir con la siguiente cuando quieras.
 
+> 💸 **¿Cuenta de AWS nueva? Practica con crédito de AWS.** AWS da a las cuentas nuevas 100 USD al registrarse y hasta otros **100 USD** por completar actividades de *Explore AWS* (20 USD cada una: EC2, Lambda, Bedrock y Budgets, entre otras). Este laboratorio te deja ensayar esos mismos servicios, ver cada uno funcionando y destruirlo, y así llegas a esas actividades sabiendo lo que haces. **No está garantizado:** las actividades se completan y las reconoce AWS desde la consola (widget *Explore AWS*), solo valen para cuentas nuevas y los créditos caducan a los 12 meses. Revisa las [condiciones vigentes](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans-activities.html).
+
 ---
 
 ## 🎯 Las cinco prácticas
@@ -161,6 +163,16 @@ Los nombres exactos aparecen en los runs de Actions.
 - DynamoDB, EC2 y Lambda usan esa configuración y dependen de lo que esté disponible en la región. **EC2 requiere la VPC por defecto.**
 - Budgets usa siempre `us-east-1` porque es un servicio global.
 - Bedrock admite estas regiones de origen ([módulo](infrastructure/bedrock/main.tf) y [roles](infrastructure/ci-roles/main.tf)): `us-east-1`, `us-east-2`, `us-west-2`, `eu-central-1`, `eu-north-1`, `eu-south-1`, `eu-south-2`, `eu-west-1` y `eu-west-3`. El acceso al modelo y las cuotas dependen de tu cuenta.
+
+---
+
+## 🔮 Imagina lo que puedes montar
+
+Cuando domines las cinco piezas, empieza a combinarlas. Tres ideas para tu propia copia. **No vienen incluidas**: cada una pide un cambio de código y revisar los permisos IAM, que es justo una buena misión propia (el patrón está en [AGENTS.md](AGENTS.md)).
+
+- ⚡🗄️ **Tu propia API sin servidor.** Una función Lambda con URL pública que guarda y lee datos en una tabla DynamoDB: un contador de visitas, una lista de tareas o un acortador de enlaces.
+- 🖥️ **Un Linux desechable para experimentar.** Levanta una EC2, entra con Session Manager sin abrir un solo puerto, prueba lo que quieras (un servicio, un script, un curso) y destrúyela al terminar. Pagas solo las horas que la usas.
+- 🤖💰 **Una IA con el gasto a la vista.** Un perfil de Bedrock con Nova Micro para tu propio asistente, junto a un presupuesto de Budgets que sigue el costo. Recuerda que el presupuesto **no envía alertas ni frena el gasto**: tú lo revisas.
 
 ---
 
