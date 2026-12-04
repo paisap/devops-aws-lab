@@ -85,7 +85,7 @@ Si `main` cambió, genera otro plan. Un plan caducado también debe repetirse: e
 
 ## Usar otra región
 
-Edita `LAB_REGION` y repite la preparación (plan, aprobación, apply): publica la región en `infra-lab` y ajusta permisos. Un `region` en `resource.json` tiene prioridad; `cost-budget` fija `us-east-1`. La lista de origen admitida por Bedrock está en [README](README.md#regiones-según-el-código). El prefijo `us.` o `eu.` de Nova Micro se deriva de ella. Fuera del mapa, el módulo rechaza el plan y no se crea el rol Bedrock.
+Edita `LAB_REGION` y repite la preparación (plan, aprobación, apply): publica la región en `infra-lab` y ajusta permisos. Un `region` en `resource.json` tiene prioridad; `cost-budget` fija `us-east-1`. La lista de origen admitida por Bedrock está en [README](README.md#-regiones). El prefijo `us.` o `eu.` de Nova Micro se deriva de ella. Fuera del mapa, el módulo rechaza el plan y no se crea el rol Bedrock.
 
 Los recursos vivos no se trasladan al cambiar la región. Retíralos en su región original antes de reconfigurar los permisos.
 
